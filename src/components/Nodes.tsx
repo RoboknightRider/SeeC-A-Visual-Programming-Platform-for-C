@@ -1,6 +1,6 @@
 import React from 'react';
-import { Node, Edge } from '@xyflow/react';
-import { GenericNode, icons} from './NodeHelpers';
+import type { Edge, Node } from '@xyflow/react';
+import { GenericNode, icons } from './NodeHelpers';
 
 export type NodeType = string;
 
@@ -15,11 +15,16 @@ export interface NodeData {
   condition?: string;
   init?: string;
   increment?: string;
-  size?: string; // For arrays
+  size?: string; // For arrays (and the index in Array Access)
+  cols?: string; // 2D arrays: number of columns (Array) or the column index (Array Access); '' for 1D
+  mode?: string; // Array Access: 'arr[i] = value' (write) or 'value = arr[i]' (read)
+  structName?: string; // Struct Var: which struct it is
   params?: string; // For function definitions/calls
-  inputs?: string[];
-  outputs?: string[];
 }
+
+export const dataOf = (node: Node) => node.data as unknown as NodeData;
+/** Undefined for no node, or one that isn't SeeC's (imported files can hold anything). */
+export const nodeType = (node: Node | undefined): NodeType | undefined => (node?.data as { type?: string } | undefined)?.type;
 
 export interface NodeContext {
   node: Node;
@@ -56,7 +61,7 @@ const closeConditionalBlock = (ctx: NodeContext, header: string) => {
 export interface NodeField {
   key: string;
   label?: string;
-  type: 'text' | 'select' | 'type-selector';
+  type: 'text' | 'select' | 'type-selector' | 'header-selector';
   placeholder?: string;
   options?: string[];
   className?: string;
@@ -79,8 +84,21 @@ export interface NodeRegistryItem {
   syntax?: string | string[];
   tailSyntax?: string;
   parserBodyHandle?: 'body' | 'next';
+  /** Extra data for each entry of `syntax` (same order), set when the parser matches that entry:
+   *  Array Access's two forms differ only in `mode`. */
+  syntaxData?: Partial<NodeData>[];
+  /** Rejects a parser match these fields don't make sense for (e.g. a name that isn't an identifier). */
+  matchGuard?: (data: Record<string, string>) => boolean;
   toCode: (ctx: NodeContext) => string;
 }
+
+const isIdentifier = (value: string | undefined) => /^[A-Za-z_]\w*$/.test((value ?? '').trim());
+/** Something that can be assigned to: x, s.score, list[2], p->x. */
+const isAssignable = (value: string | undefined) => /^[A-Za-z_][\w.]*(\[[^\]]+\]|->\w+|\.\w+)*$/.test((value ?? '').trim());
+
+/** Array Access's two forms, shown as they read in C. */
+export const ARRAY_WRITE = 'arr[i] = value';
+export const ARRAY_READ = 'value = arr[i]';
 
 // Fallback BaseNode for backward compatibility or generic use
 export const BaseNode = React.memo((props: any) => {
@@ -107,11 +125,12 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
     hideNextHandle: true,
     defaultData: { value: 'stdio.h' },
     fields: [
-      { key: 'value', label: 'Library', type: 'text', placeholder: 'stdio.h' }
+      { key: 'value', label: 'Library', type: 'header-selector', placeholder: 'stdio.h' }
     ],
+    // Headers a library node needs are added by the generator; an Include node writes one yourself.
     syntax: '#include <{{value}}>',
     toCode: ({ node }) => {
-      const data = node.data as unknown as NodeData;
+      const data = dataOf(node);
       return `#include <${data.value || 'stdio.h'}>\n`;
     },
   },
@@ -123,14 +142,14 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
     category: 'Structure',
     hidePrevHandle: true,
     hideNextHandle: true,
-    defaultData: { macroName: 'SIZE', value: '10' },
+    defaultData: { macroName: 'MAX', value: '10' },
     fields: [
-      { key: 'macroName', label: 'Macro', type: 'text', placeholder: 'SIZE or SQUARE(x)' },
+      { key: 'macroName', label: 'Name', type: 'text', placeholder: 'PI or MAX_SCORE' },
       { key: 'value', label: 'Value', type: 'text', placeholder: '10' }
     ],
     // Parsed directly from `#define` lines in codeParser; emitted after includes by the generator.
     toCode: ({ node }) => {
-      const data = node.data as unknown as NodeData;
+      const data = dataOf(node);
       return `#define ${data.macroName || 'SIZE'} ${data.value || ''}`.trimEnd() + '\n';
     },
   },
@@ -257,7 +276,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
     syntax: 'for ({{init}}; {{condition}}; {{increment}}) {',
     body: true,
     toCode: (ctx) => {
-      const data = ctx.node.data as unknown as NodeData;
+      const data = dataOf(ctx.node);
       const indent = getIndent(ctx.indentLevel);
       const body = traverseHandle(ctx, 'body', ctx.indentLevel + 1);
       return `${indent}for (${data.init || ''}; ${data.condition || '1'}; ${data.increment || ''}) {\n${body}${indent}}\n`;
@@ -276,7 +295,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
     syntax: 'switch ({{condition}}) {',
     body: true,
     toCode: (ctx) => {
-      const data = ctx.node.data as unknown as NodeData;
+      const data = dataOf(ctx.node);
       const indent = getIndent(ctx.indentLevel);
       // No indent increment here so cases align with switch
       const body = traverseHandle(ctx, 'body', ctx.indentLevel);
@@ -300,7 +319,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
     strictPrev: ['switch', 'case'],
     body: true,
     toCode: (ctx) => {
-      const data = ctx.node.data as unknown as NodeData;
+      const data = dataOf(ctx.node);
       const indent = getIndent(ctx.indentLevel);
       const caseCondition = (data.condition || '').trim();
       const label = caseCondition ? `${indent}case ${caseCondition}:\n` : `${indent}default:\n`;
@@ -394,7 +413,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
     ],
     parserBodyHandle: 'next',
     toCode: ({ node, edges, traverse }) => {
-      const data = node.data as unknown as NodeData;
+      const data = dataOf(node);
       let code = `${data.varType || 'void'} ${data.varName || 'myFunc'}(${data.params || ''}) {\n`;
       const bodyEdge = edges.find(e => e.source === node.id && (e.sourceHandle === 'next' || !e.sourceHandle));
       if (bodyEdge) {
@@ -420,8 +439,9 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
       '{{varName}}({{params}});',
       '{{varName}}();'
     ],
+    matchGuard: (d) => isIdentifier(d.varName) && !/^(if|for|while|switch|return|sizeof)$/.test(d.varName),
     toCode: ({ node, indentLevel, getFieldValue }) =>
-      statement(indentLevel, `${(node.data as unknown as NodeData).varName || 'func'}(${getFieldValue('params') || ''})`)
+      statement(indentLevel, `${(dataOf(node)).varName || 'func'}(${getFieldValue('params') || ''})`)
   },
   malloc: {
     type: 'malloc',
@@ -438,7 +458,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
     ],
     syntax: '{{varType}} *{{varName}} = malloc(({{size}}) * sizeof({{varType}}));',
     toCode: ({ node, indentLevel, getFieldValue }) => {
-      const data = node.data as unknown as NodeData;
+      const data = dataOf(node);
       const varName = data.varName || 'items';
       const varType = data.varType || 'int';
       const size = getFieldValue('size') || '10';
@@ -460,7 +480,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
     ],
     syntax: '{{varName}} = realloc({{varName}}, ({{size}}) * sizeof({{varType}}));',
     toCode: ({ node, indentLevel, getFieldValue }) => {
-      const data = node.data as unknown as NodeData;
+      const data = dataOf(node);
       const varName = data.varName || 'items';
       const varType = data.varType || 'int';
       const size = getFieldValue('size') || '20';
@@ -480,7 +500,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
     ],
     syntax: 'free({{varName}});',
     toCode: ({ node, indentLevel, getFieldValue }) =>
-      statement(indentLevel, `free(${getFieldValue('varName') || (node.data as unknown as NodeData).varName || 'items'})`)
+      statement(indentLevel, `free(${getFieldValue('varName') || (dataOf(node)).varName || 'items'})`)
   },
   return: {
     type: 'return',
@@ -517,7 +537,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
       '{{varType}} {{varName}};'
     ],
     toCode: ({ node, indentLevel, getFieldValue }) => {
-      const data = node.data as unknown as NodeData;
+      const data = dataOf(node);
       const value = getFieldValue('value');
       const indent = getIndent(indentLevel);
       const varType = data.varType || 'int';
@@ -540,32 +560,122 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
     label: 'Array',
     category: 'Data',
     layout: 'horizontal',
-    defaultData: { varName: 'arr', varType: 'int', size: '10', value: '' },
+    defaultData: { varName: 'arr', varType: 'int', size: '10', cols: '', value: '' },
     fields: [
       { key: 'varType', label: 'Type', type: 'type-selector' },
       { key: 'varName', label: 'Name', type: 'text', placeholder: 'arr' },
       { key: 'size', label: 'Size', type: 'text', placeholder: '10' },
+      { key: 'cols', label: 'Columns', type: 'text', placeholder: '2D only' },
       { key: 'value', label: 'Initial Values', type: 'text', placeholder: '' }
     ],
+    // With Columns filled in it's a 2D array: int grid[2][3] = {{1, 2, 3}, {4, 5, 6}}; (Size = rows).
     syntax: [
+      '{{varType}} {{varName}}[{{size}}][{{cols}}] = { {{value}} };',
+      '{{varType}} {{varName}}[{{size}}][{{cols}}];',
       '{{varType}} {{varName}}[{{size}}] = { {{value}} };',
+      '{{varType}} {{varName}}[{{size}}] = {{value}};',
       '{{varType}} {{varName}}[{{size}}];'
     ],
+    // The fourth form is a string: char name[20] = "Ada";
+    matchGuard: (d) => !/^\{\s*\}$/.test(d.value ?? ''),
     toCode: ({ node, indentLevel }) => {
-      const data = node.data as unknown as NodeData;
+      const data = dataOf(node);
       const indent = getIndent(indentLevel);
       const varType = data.varType || 'int';
       const varName = data.varName || 'arr';
-      const size = data.size || '10';
+      const cols = (data.cols ?? '').trim();
+      const size = `${data.size || '10'}${cols ? `][${cols}` : ''}`;
 
       // Check if value exists and is not just whitespace
       const hasValue = data.value !== undefined && data.value !== null && String(data.value).trim() !== '';
 
       if (hasValue) {
+        const value = String(data.value).trim();
+        // A string literal fills a char array as is: char name[20] = "Ada";
+        if (value.startsWith('"')) return `${indent}${varType} ${varName}[${size}] = ${value};\n`;
         return `${indent}${varType} ${varName}[${size}] = {${data.value}};\n`;
       }
 
       return `${indent}${varType} ${varName}[${size}];\n`;
+    }
+  },
+  'array-access': {
+    type: 'array-access',
+    icon: icons['array-access'],
+    color: 'emerald',
+    label: 'Array Access',
+    category: 'Data',
+    layout: 'horizontal',
+    defaultData: { mode: ARRAY_WRITE, varName: 'arr', size: '0', cols: '', value: '10' },
+    fields: [
+      { key: 'mode', label: 'Action', type: 'select', options: [ARRAY_WRITE, ARRAY_READ] },
+      { key: 'varName', label: 'Array', type: 'text', placeholder: 'arr' },
+      { key: 'size', label: 'Index', type: 'text', placeholder: '0' },
+      { key: 'cols', label: 'Column', type: 'text', placeholder: '2D only' },
+      { key: 'value', label: 'Value', type: 'text', placeholder: '10' }
+    ],
+    // Write `arr[i] = value;` or read `value = arr[i];` (more specific than Assign's `x = y;`).
+    // With Column filled in it reaches into a 2D array: grid[1][2] (Index = row).
+    syntax: [
+      '{{varName}}[{{size}}][{{cols}}] = {{value}};',
+      '{{value}} = {{varName}}[{{size}}][{{cols}}];',
+      '{{varName}}[{{size}}] = {{value}};',
+      '{{value}} = {{varName}}[{{size}}];'
+    ],
+    syntaxData: [{ mode: ARRAY_WRITE }, { mode: ARRAY_READ }, { mode: ARRAY_WRITE }, { mode: ARRAY_READ }],
+    matchGuard: (d) => /^[A-Za-z_][\w.]*$/.test((d.varName ?? '').trim())
+      && (d.mode !== ARRAY_READ || isAssignable(d.value)),
+    toCode: ({ node, indentLevel, getFieldValue }) => {
+      const data = dataOf(node);
+      const column = getFieldValue('cols').trim();
+      const element = `${data.varName || 'arr'}[${getFieldValue('size').trim() || '0'}]${column ? `[${column}]` : ''}`;
+      const value = getFieldValue('value').trim() || '0';
+      return statement(indentLevel, data.mode === ARRAY_READ ? `${value} = ${element}` : `${element} = ${value}`);
+    }
+  },
+  struct: {
+    type: 'struct',
+    icon: icons.struct,
+    color: 'purple',
+    label: 'Struct',
+    category: 'Structure',
+    hidePrevHandle: true,
+    hideNextHandle: true,
+    body: true,
+    defaultData: { varName: 'Point' },
+    fields: [
+      { key: 'varName', label: 'Name', type: 'text', placeholder: 'Point' }
+    ],
+    // `struct Point { int x; int y; };` The members are the Variable (or Array) nodes chained from
+    // its Body handle; the generator writes struct definitions above every function.
+    syntax: 'struct {{varName}} {',
+    tailSyntax: ';',
+    matchGuard: (d) => isIdentifier(d.varName),
+    toCode: (ctx) =>
+      `struct ${(dataOf(ctx.node)).varName || 'Point'} {\n${traverseHandle(ctx, 'body', 1)}};\n\n`
+  },
+  'struct-var': {
+    type: 'struct-var',
+    icon: icons['struct-var'],
+    color: 'emerald',
+    label: 'Struct Var',
+    category: 'Data',
+    layout: 'horizontal',
+    defaultData: { structName: 'Point', varName: 'p', value: '' },
+    fields: [
+      { key: 'structName', label: 'Struct', type: 'text', placeholder: 'Point' },
+      { key: 'varName', label: 'Name', type: 'text', placeholder: 'p' },
+      { key: 'value', label: 'Values', type: 'text', placeholder: '1, 2' }
+    ],
+    syntax: [
+      'struct {{structName}} {{varName}} = { {{value}} };',
+      'struct {{structName}} {{varName}};'
+    ],
+    matchGuard: (d) => isIdentifier(d.structName) && isIdentifier(d.varName),
+    toCode: ({ node, indentLevel, getFieldValue }) => {
+      const data = dataOf(node);
+      const value = getFieldValue('value').trim();
+      return statement(indentLevel, `struct ${data.structName || 'Point'} ${data.varName || 'p'}${value ? ` = {${value}}` : ''}`);
     }
   },
   assignment: {
@@ -582,7 +692,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
     ],
     syntax: '{{varName}} = {{value}};',
     toCode: ({ node, indentLevel, getFieldValue }) => {
-      const data = node.data as unknown as NodeData;
+      const data = dataOf(node);
       const value = getFieldValue('value');
       return `${getIndent(indentLevel)}${data.varName || 'x'} = ${value || '0'};\n`;
     }
@@ -605,7 +715,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
       '{{varName}}{{operator}}={{value}};'
     ],
     toCode: ({ node, indentLevel, getFieldValue }) => {
-      const data = node.data as unknown as NodeData;
+      const data = dataOf(node);
       return statement(indentLevel, `${data.varName || 'x'} ${data.operator || '+'}= ${getFieldValue('value') || '0'}`);
     }
   },
@@ -620,7 +730,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
       { key: 'value', label: 'Text', type: 'text', placeholder: 'Comment...' }
     ],
     toCode: ({ node, indentLevel }) => {
-      const data = node.data as unknown as NodeData;
+      const data = dataOf(node);
       return `${getIndent(indentLevel)}// ${data.value || ''}\n`;
     }
   },
@@ -635,6 +745,11 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
       { key: 'value', label: 'Value', type: 'text', placeholder: '0' }
     ],
     syntax: '{{value}};',
-    toCode: ({ indentLevel, getFieldValue }) => statement(indentLevel, getFieldValue('value'))
+    // Whole blocks (for (;;) { ... }) and #if ... #endif are also kept here by the parser: no `;` after those.
+    toCode: ({ indentLevel, getFieldValue }) => {
+      const value = getFieldValue('value').trim();
+      const isBlock = /^#/.test(value) || /^[\w\s*]+\([^{]*\)\s*\{[\s\S]*\}$/.test(value);
+      return isBlock ? `${getIndent(indentLevel)}${value}\n` : statement(indentLevel, value);
+    }
   },
 };

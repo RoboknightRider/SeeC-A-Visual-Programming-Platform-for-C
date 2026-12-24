@@ -1,0 +1,10 @@
+# Optional: vector search for the tutor (matches questions by meaning, not just words).
+# Off by default; keyword search covers SeeC's lessons well and leaves memory to the AI model.
+# Worth turning on with many more lessons, overlapping topics, or a laptop with plenty of free RAM.
+#
+#   pip install -r rag/requirements-vector.txt
+#   set SEEC_VECTOR_SEARCH=on   (PowerShell: $env:SEEC_VECTOR_SEARCH="on"; or put it in .env)
+#   npm run index-kb            (once, while online: downloads a ~80 MB model and builds the index)
+#
+# Uses a few hundred MB of RAM while the tutor server runs.
+chromadb>=1.0

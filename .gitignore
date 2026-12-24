@@ -5,3 +5,16 @@ models/*
 !models/
 gcc/*
 dist/*
+# Generated RAG knowledge base (contains cached W3Schools content; do not commit)
+rag/knowledge_base/
+# Pages the tutor looked up online (inside the folder above; listed so it stays ignored if that changes)
+rag/knowledge_base/web_cache/
+# Bundled Theory for the app, built from that cache by npm run generate-docs (same reason)
+src/data/theory.json
+
+# Python virtual environment
+.venv/
+
+# Python bytecode caches
+__pycache__/
+*.pyc

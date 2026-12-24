@@ -3,10 +3,10 @@ import { Handle, Position, useReactFlow } from '@xyflow/react';
 import { cn } from '../lib/utils';
 import { 
   Terminal, Hash, Play, Variable, Calculator, ArrowRight, 
-  GitBranch, Repeat, LogOut, Layers, Box, Globe,
+  GitBranch, Repeat, LogOut, Layers, Box, Globe, Brackets, Boxes, Package,
 } from 'lucide-react';
 
-import { NodeData, NodeField } from './Nodes';
+import type { NodeData, NodeField } from './Nodes';
 
 const FIELD_LABEL_CLASS = 'text-[9px] uppercase font-bold text-zinc-600';
 const FIELD_CONTROL_CLASS = 'w-full h-8 bg-zinc-950 border border-zinc-800 rounded px-2 text-[11px] font-mono text-emerald-400 outline-none focus:border-emerald-500/50 nodrag';
@@ -51,7 +51,14 @@ export const icons: Record<string, IconComponent> = {
   'function-call': Box,
   return: LogOut,
   comment: Hash,
+  'array-access': Brackets,
+  struct: Boxes,
+  'struct-var': Package,
 };
+
+/** The headers the Include node's dropdown offers. Any other name can still be typed ("Other header…"). */
+export const STANDARD_HEADERS = ['stdio.h', 'stdlib.h', 'string.h', 'math.h', 'ctype.h', 'time.h', 'stdbool.h', 'limits.h'];
+const OTHER_HEADER = '__other__';
 
 const HandleLabel = ({ children, position, className }: { children: React.ReactNode; position: 'top' | 'bottom' | 'left' | 'right'; className?: string }) => (
   <span className={cn(
@@ -102,7 +109,7 @@ const NodeWrapper = React.memo(({
     )}>
       <div className={HEADER_ROW_CLASS}>
         <Icon className={cn("w-3 h-3", iconColorClass)} />
-        <span className="text-[8px] font-bold uppercase tracking-normal opacity-60 leading-none">{data.type}</span>
+        <span className="text-[8px] font-bold uppercase tracking-normal opacity-60 leading-none">{(data as { label?: string }).label || data.type}</span>
       </div>
       
       <div>
@@ -134,38 +141,33 @@ interface DataInputProps {
   value?: string;
   onChange: (value: string) => void;
   placeholder?: string;
-  type?: string;
   className?: string;
-  disabled?: boolean;
 }
 
-const DataInput = React.memo(({ label, value, onChange, placeholder, type = "text", className, disabled }: DataInputProps) => {
+const DataInput = React.memo(({ label, value, onChange, placeholder, className }: DataInputProps) => {
   const [inputValue, setInputValue] = React.useState(value || '');
 
   React.useEffect(() => {
     setInputValue(value || '');
   }, [value]);
 
+  const control = {
+    value: inputValue,
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      setInputValue(e.target.value);
+      onChange(e.target.value);
+    },
+    placeholder,
+    className: cn(FIELD_CONTROL_CLASS, className),
+  };
+
   return (
     <div className={FIELD_STACK_CLASS}>
       {label && <label className={FIELD_LABEL_CLASS}>{label}</label>}
-      <input 
-        type={type}
-        value={inputValue} 
-        onChange={(e) => {
-          const nextValue = e.target.value;
-          setInputValue(nextValue);
-          onChange(nextValue);
-        }}
-        placeholder={placeholder}
-        disabled={disabled}
-        className={cn(
-          FIELD_CONTROL_CLASS,
-          "transition-opacity",
-          disabled && "opacity-30 cursor-not-allowed",
-          className
-        )}
-      />
+      {/* Imported code can hold several lines (#if ... #endif); a one-line box would join them when edited. */}
+      {inputValue.includes('\n')
+        ? <textarea {...control} wrap="off" className={cn(control.className, 'resize-none py-1 nowheel')} />
+        : <input type="text" {...control} />}
     </div>
   );
 });
@@ -175,7 +177,7 @@ interface TypeSelectorProps {
   onChange: (value: string) => void;
 }
 
-const BASIC_TYPES = ['int', 'float', 'char', 'double', 'void', 'long'];
+export const BASIC_TYPES = ['int', 'float', 'char', 'double', 'void', 'long'];
 
 // Imported code can carry other types (`Point`, `static int`, `unsigned int`); list the current one
 // too, otherwise the select silently displays `int` while the code uses something else.
@@ -191,6 +193,46 @@ const TypeSelector = React.memo(({ value, onChange }: TypeSelectorProps) => {
       {options.map(t => (
         <option key={t} value={t}>{t}</option>
       ))}
+    </select>
+  );
+});
+
+// A dropdown of the standard headers. "Other header…" swaps it for a text box, so a custom or less
+// common header (my_utils.h, assert.h) can still be typed; imported code opens in that mode too.
+const HeaderSelector = React.memo(({ value, onChange }: TypeSelectorProps) => {
+  const current = value ?? 'stdio.h';
+  const [typing, setTyping] = React.useState(!STANDARD_HEADERS.includes(current));
+  if (typing) {
+    return (
+      <div className="flex gap-1">
+        <input
+          value={current}
+          autoFocus={!value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="my_header.h"
+          aria-label="Header name"
+          className={FIELD_CONTROL_CLASS}
+        />
+        <button
+          type="button"
+          title="Pick a standard header instead"
+          aria-label="Pick a standard header instead"
+          onClick={() => { setTyping(false); if (!STANDARD_HEADERS.includes(current)) onChange('stdio.h'); }}
+          className="h-8 px-2 shrink-0 rounded border border-zinc-800 bg-zinc-950 text-[11px] text-zinc-400 hover:text-emerald-400 nodrag"
+        >
+          ▾
+        </button>
+      </div>
+    );
+  }
+  return (
+    <select
+      value={current}
+      onChange={(e) => (e.target.value === OTHER_HEADER ? setTyping(true) : onChange(e.target.value))}
+      className={FIELD_CONTROL_CLASS}
+    >
+      {STANDARD_HEADERS.map(h => <option key={h} value={h}>{h}</option>)}
+      <option value={OTHER_HEADER}>Other header…</option>
     </select>
   );
 });
@@ -229,13 +271,21 @@ export const GenericNode = React.memo((props: any) => {
       <div className={hasFields ? FIELDS_ROW_CLASS : 'h-0'}>
         {fields.map((field: NodeField) => {
           return (
-            <div key={field.key} className={FIELD_SLOT_CLASS}>
+            <div key={field.key} className={FIELD_SLOT_CLASS} data-field={field.key}>
             {field.type === 'type-selector' ? (
               <div className={FIELD_STACK_CLASS}>
                 {field.label && <label className={FIELD_LABEL_CLASS}>{field.label}</label>}
                 <TypeSelector 
                   value={data[field.key]} 
-                  onChange={(val: string) => updateData?.(field.key, val)} 
+                  onChange={(val: string) => updateData(field.key, val)} 
+                />
+              </div>
+            ) : field.type === 'header-selector' ? (
+              <div className={FIELD_STACK_CLASS}>
+                {field.label && <label className={FIELD_LABEL_CLASS}>{field.label}</label>}
+                <HeaderSelector
+                  value={data[field.key]}
+                  onChange={(val: string) => updateData(field.key, val)}
                 />
               </div>
             ) : field.type === 'select' ? (
@@ -243,7 +293,7 @@ export const GenericNode = React.memo((props: any) => {
                 {field.label && <label className={FIELD_LABEL_CLASS}>{field.label}</label>}
                 <select 
                   value={data[field.key]} 
-                  onChange={(e) => updateData?.(field.key, e.target.value)}
+                  onChange={(e) => updateData(field.key, e.target.value)}
                   className={FIELD_CONTROL_CLASS}
                 >
                   {field.options?.map(opt => <option key={opt} value={opt}>{opt}</option>)}
@@ -253,10 +303,9 @@ export const GenericNode = React.memo((props: any) => {
               <DataInput 
                 label={field.label}
                 value={data[field.key]}
-                onChange={(val: string) => updateData?.(field.key, val)}
+                onChange={(val: string) => updateData(field.key, val)}
                 placeholder={field.placeholder}
                 className={field.className}
-                disabled={false}
               />
             )}
           </div>

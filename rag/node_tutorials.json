@@ -1,0 +1,3033 @@
+{
+  "$comment": "Teaching content for SeeC nodes. Nodes.tsx (NODE_REGISTRY) owns everything structural: type, label, category, fields, handles and the generated C code. This file only adds what Nodes.tsx cannot express. Every key is optional; a node with no entry here still becomes a level, with an auto-generated description and tutorial. levelStages sets the order of the levels, grouped into the stages the level list shows. Run `npm run export-registry` after editing.",
+  "levelStages": [
+    {
+      "title": "1 · Your first program",
+      "levels": [
+        "main",
+        "printf",
+        "include",
+        "comment"
+      ]
+    },
+    {
+      "title": "2 · Storing data",
+      "levels": [
+        "variable",
+        "assignment",
+        "arithmetic",
+        "scanf",
+        "define"
+      ]
+    },
+    {
+      "title": "3 · Making decisions",
+      "levels": [
+        "if",
+        "else-if",
+        "else",
+        "switch",
+        "case"
+      ]
+    },
+    {
+      "title": "4 · Loops",
+      "levels": [
+        "while",
+        "do-while",
+        "for",
+        "break",
+        "continue"
+      ]
+    },
+    {
+      "title": "5 · More tools",
+      "levels": [
+        "literal",
+        "array",
+        "array-access",
+        "array-input",
+        "array-2d",
+        "struct",
+        "struct-var"
+      ]
+    },
+    {
+      "title": "6 · Functions",
+      "levels": [
+        "function-def",
+        "function-call",
+        "return",
+        "globals"
+      ]
+    },
+    {
+      "title": "7 · Memory",
+      "levels": [
+        "malloc",
+        "free",
+        "realloc"
+      ]
+    }
+  ],
+  "nodes": {
+    "main": {
+      "id": "start_node",
+      "displayName": "Main (Start)",
+      "prerequisites": [],
+      "description": "Every C program starts running at a function called main. Think of it as the front door of your program: when you run it, the computer walks in through main and executes each statement inside it from top to bottom. In SeeC, the Main node is that front door. Everything you chain below it becomes the code inside int main() { ... }, and SeeC adds the closing return 0; so the operating system knows the program finished successfully.",
+      "learningObjectives": [
+        "Explain why every C program needs exactly one main function",
+        "Recognise the int main() { ... } structure and the return 0; that ends it",
+        "Place a Main node and run an empty program"
+      ],
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_syntax.php",
+        "topic": "C Syntax"
+      },
+      "tutorialSteps": [
+        {
+          "stepId": "start_drag",
+          "stepType": "drag",
+          "instructionText": "Drag the Main node from the Structure section of the palette onto the canvas. This is where your program begins.",
+          "why": "Every C program starts running at main. Without a Main node there is no program at all.",
+          "targetSelector": "[data-tutorial=\"palette-item-main\"]",
+          "hint": "The Main node has a green icon and sits under 'Structure'.",
+          "xpReward": 10
+        },
+        {
+          "stepId": "start_execute",
+          "stepType": "execute",
+          "instructionText": "Press Run. An empty main still compiles and exits with code 0 — your first working C program!",
+          "targetSelector": "[data-tutorial=\"run-button\"]",
+          "expectedValue": "^$",
+          "expectedOutput": "(nothing: an empty main prints no output)",
+          "hint": "Check the Generated Code panel: you should see int main() { return 0; }.",
+          "xpReward": 20
+        }
+      ],
+      "commonMistakes": [
+        "Adding two Main nodes — a C program can only have one main function.",
+        "Writing Main instead of main in hand-written code; C is case-sensitive."
+      ]
+    },
+    "printf": {
+      "id": "printf_node",
+      "description": "printf prints text to the screen. You give it a format string in double quotes, such as \"Hello World!\\n\", and it shows that text in the terminal. The \\n at the end means 'new line'. To print the value of a variable, put a placeholder like %d (whole number), %f (decimal number) or %c (single character) inside the format string, and list the variable in the Arguments box. printf lives in the stdio.h library, so your program needs #include <stdio.h> at the top.",
+      "learningObjectives": [
+        "Print a fixed message with printf",
+        "Use \\n to end a line",
+        "Use %d, %f and %c placeholders to print variable values"
+      ],
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_output.php",
+        "topic": "C Output (Print Text)",
+        "additionalUrls": [
+          "https://www.w3schools.com/c/c_newline.php"
+        ]
+      },
+      "fields": {
+        "value": {
+          "required": true,
+          "validationPattern": "^\".*\"$",
+          "helpText": "Must be wrapped in double quotes. Use \\n for a new line."
+        },
+        "params": {
+          "helpText": "Comma-separated values, one for each % placeholder in the format string."
+        }
+      },
+      "starterCode": "int main() {\n}\n",
+      "completeProgram": "#include <stdio.h>\n\nint main() {\n    int age = 20;\n    printf(\"Hello World\\n\");\n    printf(\"I am %d years old\\n\", age);\n    return 0;\n}\n",
+      "tutorialSteps": [
+        {
+          "stepId": "printf_drag_include",
+          "stepType": "drag",
+          "instructionText": "printf comes from the stdio.h library. Drag an Include node onto the canvas — it already says stdio.h.",
+          "why": "printf isn't built into the C language. It lives in the stdio.h library, so the program has to include that library before it can print.",
+          "targetSelector": "[data-tutorial=\"palette-item-include\"]",
+          "xpReward": 5
+        },
+        {
+          "stepId": "printf_drag",
+          "stepType": "drag",
+          "instructionText": "Drag a Printf node from the I/O section onto the canvas, just below your Main node.",
+          "why": "To show anything on the screen, the program needs a printf statement.",
+          "targetSelector": "[data-tutorial=\"palette-item-printf\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "printf_connect",
+          "stepType": "connect",
+          "instructionText": "Connect Main's Next handle to Printf's Prev handle. This puts the printf inside main.",
+          "why": "A node only becomes part of the program when it's connected below Main. Linking Main to Printf puts the printf inside main, so it runs.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"]",
+          "connection": {
+            "fromNodeType": "main",
+            "fromHandle": "next",
+            "toNodeType": "printf",
+            "toHandle": "prev"
+          },
+          "hint": "Drag from the green dot at the bottom of Main to the dot at the top of Printf.",
+          "xpReward": 10
+        },
+        {
+          "stepId": "printf_configure",
+          "stepType": "configure",
+          "nodeType": "printf",
+          "instructionText": "Change the Format String to \"Hello SeeC!\\n\" — keep the double quotes.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"]",
+          "fieldKey": "value",
+          "expectedValue": "^\"Hello SeeC!\\\\n\"$",
+          "hint": "Strings in C must be wrapped in double quotes.",
+          "xpReward": 10
+        },
+        {
+          "stepId": "printf_execute",
+          "stepType": "execute",
+          "instructionText": "Press Run and look for your message in the terminal.",
+          "targetSelector": "[data-tutorial=\"run-button\"]",
+          "expectedValue": "Hello SeeC!",
+          "expectedOutput": "Hello SeeC!",
+          "xpReward": 25
+        }
+      ],
+      "commonMistakes": [
+        "Forgetting the double quotes around the format string.",
+        "Forgetting \\n, so the next output appears on the same line.",
+        "Using a placeholder like %d without passing a matching argument."
+      ]
+    },
+    "comment": {
+      "description": "A comment is a note for humans that the compiler ignores. Use comments to explain why your code does something, or to leave reminders. In C, everything after // on a line is a comment. The Comment node turns whatever you type into a // line in the generated code, so it never changes how the program runs.",
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_comments.php",
+        "topic": "C Comments"
+      },
+      "starterCode": "#include <stdio.h>\n\nint main() {\n    printf(\"Hi\\n\");\n}\n",
+      "tutorialSteps": [
+        {
+          "stepId": "comment_drag",
+          "stepType": "drag",
+          "instructionText": "Drag a Comment node from the Structure section onto the canvas.",
+          "why": "Comments let you leave notes in your code for people reading it, without changing what the program does.",
+          "targetSelector": "[data-tutorial=\"palette-item-comment\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "comment_connect",
+          "stepType": "connect",
+          "instructionText": "Put the comment at the top of main: connect Main's Next handle to the Comment's Prev handle, then the Comment's Next handle to Printf.",
+          "why": "Connecting it below Main places the note inside main, right above the printf it describes.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"], .react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"next\"]",
+          "connection": {
+            "fromNodeType": "main",
+            "fromHandle": "next",
+            "toNodeType": "comment",
+            "toHandle": "prev"
+          },
+          "xpReward": 10,
+          "connections": [
+            {
+              "fromNodeType": "main",
+              "fromHandle": "next",
+              "toNodeType": "comment",
+              "toHandle": "prev"
+            },
+            {
+              "fromNodeType": "comment",
+              "fromHandle": "next",
+              "toNodeType": "printf",
+              "toHandle": "prev"
+            }
+          ]
+        },
+        {
+          "stepId": "comment_configure_value",
+          "stepType": "configure",
+          "nodeType": "comment",
+          "instructionText": "Replace the Text with your own note, for example Say hello. Comments are for people: the compiler skips them.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"]",
+          "fieldKey": "value",
+          "expectedValue": "^(?!\\s*This is a comment\\s*$)\\s*\\S",
+          "xpReward": 5,
+          "hint": "Click the Text box on the Comment node and type anything."
+        },
+        {
+          "stepId": "comment_execute",
+          "stepType": "execute",
+          "instructionText": "Press Run. The output is still Hi: the comment doesn't change what the program does.",
+          "targetSelector": "[data-tutorial=\"run-button\"]",
+          "expectedValue": "Hi",
+          "expectedOutput": "Hi",
+          "xpReward": 20
+        }
+      ]
+    },
+    "variable": {
+      "id": "variable_node",
+      "description": "A variable is a named box that stores a value your program can use and change later. In C you must say what kind of value the box holds before you use it: int for whole numbers (like 5), float or double for decimal numbers (like 3.14), and char for a single character (like 'A'). Declaring int score = 10; creates a box called score that holds the number 10. The name can contain letters, digits and underscores, but cannot start with a digit.",
+      "learningObjectives": [
+        "Declare a variable with a type and a name",
+        "Give a variable a starting value",
+        "Choose between int, float, double and char",
+        "Print a variable's value with printf"
+      ],
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_variables.php",
+        "topic": "C Variables",
+        "additionalUrls": [
+          "https://www.w3schools.com/c/c_data_types.php",
+          "https://www.w3schools.com/c/c_variables_names.php"
+        ]
+      },
+      "fields": {
+        "varType": {
+          "required": true,
+          "helpText": "What kind of value the variable holds."
+        },
+        "varName": {
+          "required": true,
+          "validationPattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+          "helpText": "Letters, digits and underscores; cannot start with a digit."
+        },
+        "value": {
+          "helpText": "Optional starting value. Leave empty to declare without initialising."
+        }
+      },
+      "starterCode": "#include <stdio.h>\n\nint main() {\n    printf(\"Hello World\\n\");\n}\n",
+      "completeProgram": "#include <stdio.h>\n\nint main() {\n    int score = 10;\n    printf(\"Score: %d\\n\", score);\n    return 0;\n}\n",
+      "tutorialSteps": [
+        {
+          "stepId": "variable_drag",
+          "stepType": "drag",
+          "instructionText": "Drag a Variable node from the Data section and place it between Main and Printf.",
+          "why": "The program needs somewhere to store a number. A Variable node creates that named box.",
+          "targetSelector": "[data-tutorial=\"palette-item-variable\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "variable_connect",
+          "stepType": "connect",
+          "instructionText": "Connect Main's Next handle to the Variable's Prev handle, then the Variable's Next handle to Printf. Variables must be declared before they are used.",
+          "why": "C runs statements from top to bottom, so a variable must be created before anything uses it. That's why it goes between Main and the Printf.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"], .react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"next\"]",
+          "connection": {
+            "fromNodeType": "main",
+            "fromHandle": "next",
+            "toNodeType": "variable",
+            "toHandle": "prev"
+          },
+          "connections": [
+            {
+              "fromNodeType": "main",
+              "fromHandle": "next",
+              "toNodeType": "variable",
+              "toHandle": "prev"
+            },
+            {
+              "fromNodeType": "variable",
+              "fromHandle": "next",
+              "toNodeType": "printf",
+              "toHandle": "prev"
+            }
+          ],
+          "xpReward": 10
+        },
+        {
+          "stepId": "variable_configure_name",
+          "stepType": "configure",
+          "nodeType": "variable",
+          "instructionText": "Name your variable score.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"varName\"]",
+          "fieldKey": "varName",
+          "expectedValue": "^score$",
+          "xpReward": 5
+        },
+        {
+          "stepId": "variable_configure_value",
+          "stepType": "configure",
+          "nodeType": "variable",
+          "instructionText": "Set its Value to 10. Keep the type as int, since 10 is a whole number.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"varType\"]",
+          "fieldKey": "value",
+          "expectedValue": "^\\s*10\\s*$",
+          "expectedFields": {
+            "value": "^\\s*10\\s*$",
+            "varType": "^\\s*int\\s*$"
+          },
+          "xpReward": 5
+        },
+        {
+          "stepId": "variable_configure_printf",
+          "stepType": "configure",
+          "nodeType": "printf",
+          "instructionText": "In the Printf node, set Format String to \"Score: %d\\n\" and Arguments to score.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"params\"]",
+          "fieldKey": "params",
+          "expectedValue": "^\\s*score\\s*$",
+          "expectedFields": {
+            "value": "^\\s*\"Score:\\ %d\\\\n\"\\s*$",
+            "params": "^\\s*score\\s*$"
+          },
+          "hint": "%d is the placeholder for an int.",
+          "xpReward": 10
+        },
+        {
+          "stepId": "variable_execute",
+          "stepType": "execute",
+          "instructionText": "Run the program. The terminal should show Score: 10.",
+          "targetSelector": "[data-tutorial=\"run-button\"]",
+          "expectedValue": "Score: 10",
+          "expectedOutput": "Score: 10",
+          "xpReward": 25
+        }
+      ],
+      "commonMistakes": [
+        "Using a variable before the node that declares it.",
+        "Putting a decimal value like 3.5 in an int — it gets truncated to 3.",
+        "Printing an int with %f or a float with %d."
+      ]
+    },
+    "assignment": {
+      "description": "Assignment stores a new value in a variable that already exists. x = 10; means 'put 10 into x', replacing whatever was there before. The single = sign in C means assign, not 'is equal to' (that is ==). The variable must have been declared earlier with a Variable node.",
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_operators_assignment.php",
+        "topic": "C Assignment Operators"
+      },
+      "starterCode": "#include <stdio.h>\n\nint main() {\n    int x = 5;\n    printf(\"x is %d\\n\", x);\n}\n",
+      "tutorialSteps": [
+        {
+          "stepId": "assignment_drag",
+          "stepType": "drag",
+          "instructionText": "Drag an Assign node from the Data section onto the canvas.",
+          "why": "x already exists and holds 5. To store a different value in it, you need an assignment.",
+          "targetSelector": "[data-tutorial=\"palette-item-assignment\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "assignment_connect",
+          "stepType": "connect",
+          "instructionText": "Put it between the Variable and Printf: connect the Variable's Next handle to the Assign node's Prev handle, then the Assign node's Next handle to Printf.",
+          "why": "The new value has to be stored after x is created but before it's printed. That's why the Assign goes between the Variable and the Printf.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"], .react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"next\"]",
+          "connection": {
+            "fromNodeType": "variable",
+            "fromHandle": "next",
+            "toNodeType": "assignment",
+            "toHandle": "prev"
+          },
+          "xpReward": 10,
+          "connections": [
+            {
+              "fromNodeType": "variable",
+              "fromHandle": "next",
+              "toNodeType": "assignment",
+              "toHandle": "prev"
+            },
+            {
+              "fromNodeType": "assignment",
+              "fromHandle": "next",
+              "toNodeType": "printf",
+              "toHandle": "prev"
+            }
+          ]
+        },
+        {
+          "stepId": "assignment_configure",
+          "stepType": "configure",
+          "nodeType": "assignment",
+          "instructionText": "Set Variable to x and Value to 20, so the line reads x = 20;",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"varName\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"]",
+          "fieldKey": "value",
+          "expectedValue": "^\\s*20\\s*$",
+          "xpReward": 5,
+          "expectedFields": {
+            "varName": "^\\s*x\\s*$",
+            "value": "^\\s*20\\s*$"
+          },
+          "hint": "= replaces what x held before. x already exists, so there's no type in front."
+        },
+        {
+          "stepId": "assignment_execute",
+          "stepType": "execute",
+          "instructionText": "Run it. x starts as 5 but becomes 20 before it's printed, so you should see x is 20.",
+          "targetSelector": "[data-tutorial=\"run-button\"]",
+          "expectedValue": "x is 20",
+          "expectedOutput": "x is 20",
+          "xpReward": 20
+        }
+      ]
+    },
+    "arithmetic": {
+      "description": "The Math node updates a variable using arithmetic. x += 1; adds 1 to x, x -= 2; subtracts 2, x *= 3; multiplies, x /= 4; divides and x %= 5; keeps the remainder after dividing by 5. These shortcut operators are the same as writing x = x + 1; and so on. Watch out: dividing two ints throws away the decimal part.",
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_operators.php",
+        "topic": "C Operators",
+        "additionalUrls": [
+          "https://www.w3schools.com/c/c_operators_assignment.php"
+        ]
+      },
+      "starterCode": "#include <stdio.h>\n\nint main() {\n    int x = 5;\n    printf(\"x is %d\\n\", x);\n}\n",
+      "tutorialSteps": [
+        {
+          "stepId": "arithmetic_drag",
+          "stepType": "drag",
+          "instructionText": "Drag a Math node from the Data section onto the canvas.",
+          "why": "To calculate with a variable's current value (here, multiply x by 3), you use a Math node.",
+          "targetSelector": "[data-tutorial=\"palette-item-arithmetic\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "arithmetic_connect",
+          "stepType": "connect",
+          "instructionText": "Put it between the Variable and Printf: connect the Variable's Next handle to the Math node's Prev handle, then the Math node's Next handle to Printf.",
+          "why": "The calculation has to happen after x exists and before it's printed. Otherwise the printf would show the old value.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"], .react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"next\"]",
+          "connection": {
+            "fromNodeType": "variable",
+            "fromHandle": "next",
+            "toNodeType": "arithmetic",
+            "toHandle": "prev"
+          },
+          "xpReward": 10,
+          "connections": [
+            {
+              "fromNodeType": "variable",
+              "fromHandle": "next",
+              "toNodeType": "arithmetic",
+              "toHandle": "prev"
+            },
+            {
+              "fromNodeType": "arithmetic",
+              "fromHandle": "next",
+              "toNodeType": "printf",
+              "toHandle": "prev"
+            }
+          ]
+        },
+        {
+          "stepId": "arithmetic_configure",
+          "stepType": "configure",
+          "nodeType": "arithmetic",
+          "instructionText": "Set Variable to x, Op to * and Value to 3. That writes x *= 3; which multiplies x by 3.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"varName\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"operator\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"]",
+          "fieldKey": "value",
+          "expectedValue": "^\\s*3\\s*$",
+          "xpReward": 5,
+          "expectedFields": {
+            "varName": "^\\s*x\\s*$",
+            "operator": "^\\s*\\*\\s*$",
+            "value": "^\\s*3\\s*$"
+          },
+          "hint": "Pick * in the Op dropdown."
+        },
+        {
+          "stepId": "arithmetic_execute",
+          "stepType": "execute",
+          "instructionText": "Run it. 5 times 3 is 15, so you should see x is 15.",
+          "targetSelector": "[data-tutorial=\"run-button\"]",
+          "expectedValue": "x is 15",
+          "expectedOutput": "x is 15",
+          "xpReward": 20
+        }
+      ]
+    },
+    "literal": {
+      "description": "The Literal node writes any single C expression as a statement, followed by a semicolon. Use it for things SeeC has no dedicated node for yet, such as x++; or a call written by hand. Whatever you type is copied into the program exactly, so it must be valid C.",
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_syntax.php",
+        "topic": "C Syntax (Statements)"
+      },
+      "starterCode": "#include <stdio.h>\n\nint main() {\n    int x = 5;\n    printf(\"x is %d\\n\", x);\n}\n",
+      "tutorialSteps": [
+        {
+          "stepId": "literal_drag",
+          "stepType": "drag",
+          "instructionText": "Drag a Literal node from the Data section onto the canvas.",
+          "why": "Some lines of C, like x++, have no node of their own. A Literal lets you write that line directly.",
+          "targetSelector": "[data-tutorial=\"palette-item-literal\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "literal_connect",
+          "stepType": "connect",
+          "instructionText": "Put it between the Variable and Printf: connect the Variable's Next handle to the Literal's Prev handle, then the Literal's Next handle to Printf.",
+          "why": "x++ must run after x is created and before it's printed, so the Literal goes between the Variable and the Printf.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"], .react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"next\"]",
+          "connection": {
+            "fromNodeType": "variable",
+            "fromHandle": "next",
+            "toNodeType": "literal",
+            "toHandle": "prev"
+          },
+          "xpReward": 10,
+          "connections": [
+            {
+              "fromNodeType": "variable",
+              "fromHandle": "next",
+              "toNodeType": "literal",
+              "toHandle": "prev"
+            },
+            {
+              "fromNodeType": "literal",
+              "fromHandle": "next",
+              "toNodeType": "printf",
+              "toHandle": "prev"
+            }
+          ]
+        },
+        {
+          "stepId": "literal_configure",
+          "stepType": "configure",
+          "nodeType": "literal",
+          "instructionText": "A Literal writes one line of C exactly as you type it. Set Value to x++ (add 1 to x).",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"]",
+          "fieldKey": "value",
+          "expectedValue": "^\\s*x\\s*\\+\\+\\s*$",
+          "xpReward": 5,
+          "hint": "Type x++ with no semicolon: the node adds it."
+        },
+        {
+          "stepId": "literal_execute",
+          "stepType": "execute",
+          "instructionText": "Run it. x goes from 5 to 6, so you should see x is 6.",
+          "targetSelector": "[data-tutorial=\"run-button\"]",
+          "expectedValue": "x is 6",
+          "expectedOutput": "x is 6",
+          "xpReward": 20
+        }
+      ]
+    },
+    "scanf": {
+      "description": "scanf reads input that the user types while the program is running. Like printf it takes a format string, such as \"%d\" for a whole number, followed by where to store the result. You must put & in front of the variable name (for example &age) so scanf knows the variable's address in memory. scanf comes from stdio.h.",
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_user_input.php",
+        "topic": "C User Input"
+      },
+      "commonMistakes": [
+        "Forgetting the & before the variable name.",
+        "Using a format placeholder that does not match the variable's type."
+      ],
+      "starterCode": "#include <stdio.h>\n\nint main() {\n    int age = 0;\n    printf(\"You are %d\\n\", age);\n}\n",
+      "tutorialSteps": [
+        {
+          "stepId": "scanf_drag",
+          "stepType": "drag",
+          "instructionText": "Drag a Scanf node from the I/O section onto the canvas.",
+          "why": "Right now age is always 0. To let the user type their own number while the program runs, it needs scanf.",
+          "targetSelector": "[data-tutorial=\"palette-item-scanf\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "scanf_connect",
+          "stepType": "connect",
+          "instructionText": "Read the number before printing it: connect the Variable's Next handle to the Scanf's Prev handle, then the Scanf's Next handle to Printf.",
+          "why": "The number has to be read into age after age is created and before it's printed. That's why the Scanf goes between the Variable and the Printf.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"], .react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"next\"]",
+          "connection": {
+            "fromNodeType": "variable",
+            "fromHandle": "next",
+            "toNodeType": "scanf",
+            "toHandle": "prev"
+          },
+          "xpReward": 10,
+          "connections": [
+            {
+              "fromNodeType": "variable",
+              "fromHandle": "next",
+              "toNodeType": "scanf",
+              "toHandle": "prev"
+            },
+            {
+              "fromNodeType": "scanf",
+              "fromHandle": "next",
+              "toNodeType": "printf",
+              "toHandle": "prev"
+            }
+          ]
+        },
+        {
+          "stepId": "scanf_configure",
+          "stepType": "configure",
+          "nodeType": "scanf",
+          "instructionText": "Keep Format String as \"%d\" (read a whole number) and set Arguments to &age. The & gives scanf the address of age, so it can store the number there.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"params\"]",
+          "fieldKey": "params",
+          "expectedValue": "^\\s*&\\s*age\\s*$",
+          "xpReward": 5,
+          "expectedFields": {
+            "value": "^\\s*\"%d\"\\s*$",
+            "params": "^\\s*&\\s*age\\s*$"
+          },
+          "hint": "Forgetting the & is the most common scanf mistake."
+        },
+        {
+          "stepId": "scanf_execute",
+          "stepType": "execute",
+          "instructionText": "Run it and type a number, for example 21, then press Enter. You should see You are 21. (In Run & check, type it in the Program input box.)",
+          "targetSelector": "[data-tutorial=\"run-button\"]",
+          "expectedValue": "You are -?\\d+",
+          "expectedOutput": "You are 21   (with the number you typed)",
+          "xpReward": 20
+        }
+      ]
+    },
+    "include": {
+      "description": "#include copies a header into your program before it is compiled, so you can use its ready-made functions. stdio.h has printf, scanf and fgets; stdlib.h has malloc, rand and exit; string.h has strlen and strcpy; math.h has sqrt and pow. SeeC adds the header a node needs for you, marked // added by SeeC. An Include node writes it yourself, as every real C file must; pick a header from its list, or choose Other header… to type any other name.",
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_syntax.php",
+        "topic": "C Syntax (#include)"
+      },
+      "starterCode": "int main() {\n    printf(\"Hi\\n\");\n}\n",
+      "tutorialSteps": [
+        {
+          "stepId": "include_drag",
+          "stepType": "drag",
+          "instructionText": "This program uses printf. The code starts with #include <stdio.h> // added by SeeC: SeeC added it because printf comes from stdio.h. In a real C file you write it yourself, so drag an Include node from the Structure section onto the canvas. Its Library is already stdio.h.",
+          "why": "printf comes from the stdio.h header. Without #include <stdio.h>, the compiler isn't told that printf exists.",
+          "targetSelector": "[data-tutorial=\"palette-item-include\"]",
+          "xpReward": 10,
+          "hint": "Include nodes don't need connecting: they always go at the top of the file. The Library list has the common headers; Other header… lets you type any name."
+        },
+        {
+          "stepId": "include_execute",
+          "stepType": "execute",
+          "instructionText": "Press Run. The first line is now your own #include <stdio.h>, without SeeC's note, and you should see Hi.",
+          "targetSelector": "[data-tutorial=\"run-button\"]",
+          "expectedValue": "Hi",
+          "expectedOutput": "Hi",
+          "xpReward": 20
+        }
+      ]
+    },
+    "define": {
+      "description": "#define gives a fixed value a name. #define PI 3.14 means every PI in your code is replaced with 3.14 before the program is compiled. Use it for values that never change while the program runs: PI, the number of days in a week, a maximum score. Writing the name instead of the bare number makes the code easier to read, and if the value ever has to change you edit it in one place. A #define is not a variable: it has no type, takes no memory and can't be given a new value while the program runs. By convention the names are written in capital letters. SeeC places Define nodes right after the includes, at the top of the file, so every part of the program can use them.",
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_macros.php",
+        "topic": "C Macros",
+        "additionalUrls": [
+          "https://www.w3schools.com/c/c_constants.php"
+        ]
+      },
+      "starterCode": "#include <stdio.h>\n\nint main() {\n    float radius = 2;\n    printf(\"Area is %.2f\\n\", PI * radius * radius);\n}\n",
+      "tutorialSteps": [
+        {
+          "stepId": "define_drag",
+          "stepType": "drag",
+          "instructionText": "This program works out the area of a circle with PI, which doesn't exist yet. Drag a Define node from the Structure section onto the canvas.",
+          "why": "PI is a fixed value: it is always 3.14 and never changes while the program runs. A Define node gives that fixed value a name.",
+          "targetSelector": "[data-tutorial=\"palette-item-define\"]",
+          "xpReward": 10,
+          "hint": "Define nodes don't need connecting: they always go at the top of the file."
+        },
+        {
+          "stepId": "define_configure",
+          "stepType": "configure",
+          "nodeType": "define",
+          "instructionText": "Set Name to PI and Value to 3.14. Before compiling, every PI in the code is replaced with 3.14.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"macroName\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"]",
+          "fieldKey": "value",
+          "expectedValue": "^\\s*3\\.14\\s*$",
+          "xpReward": 5,
+          "expectedFields": {
+            "macroName": "^\\s*PI\\s*$",
+            "value": "^\\s*3\\.14\\s*$"
+          },
+          "hint": "No = and no semicolon: just the name PI and the value 3.14."
+        },
+        {
+          "stepId": "define_execute",
+          "stepType": "execute",
+          "instructionText": "Run it. You should see Area is 12.56 (3.14 × 2 × 2). PI stays 3.14 for the whole program.",
+          "targetSelector": "[data-tutorial=\"run-button\"]",
+          "expectedValue": "Area is 12\\.56",
+          "expectedOutput": "Area is 12.56",
+          "xpReward": 20
+        }
+      ],
+      "learningObjectives": [
+        "Give a fixed value a name with #define",
+        "Choose #define for values that never change while the program runs",
+        "Tell a #define apart from a variable"
+      ],
+      "commonMistakes": [
+        "Trying to change it: PI = 3.2; doesn't compile, because PI is replaced by 3.14 first, giving 3.14 = 3.2;.",
+        "Ending a #define with a semicolon: #define PI 3.14; puts the ; into every place PI is used.",
+        "Writing an = sign: #define PI = 3.14 makes every PI become = 3.14.",
+        "Using #define for something that changes, like a score or a counter: use a Variable for that."
+      ],
+      "theoryNote": "**Fixed values with #define.** Some values never change while a program runs: PI, the days in a week, the highest possible score. #define gives such a value a name. Before compiling, the preprocessor swaps every use of the name for its value, so PI * radius * radius is compiled as 3.14 * radius * radius.\n\n|  | `#define PI 3.14` | `float radius = 2;` |\n| --- | --- | --- |\n| Value can change while running | No, it is fixed | Yes |\n| Has a type and memory | No, it's replaced by its value | Yes |\n| Written | Above main, after the includes | Usually inside main |\n| Name style | CAPITAL_LETTERS | lowercase |"
+    },
+    "if": {
+      "description": "An if statement lets your program make a decision. It checks a condition, such as x > 0, and runs the code connected to its Body handle only when that condition is true. If the condition is false, the body is skipped and the program continues with the next statement. Conditions use comparison operators like ==, !=, <, >, <= and >=.",
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_conditions.php",
+        "topic": "C If ... Else"
+      },
+      "commonMistakes": [
+        "Writing = (assign) instead of == (compare) in the condition.",
+        "Connecting the conditional code to Next instead of Body."
+      ],
+      "starterCode": "#include <stdio.h>\n\nint main() {\n    int x = 5;\n}\n",
+      "tutorialSteps": [
+        {
+          "stepId": "if_drag",
+          "stepType": "drag",
+          "instructionText": "Drag an If node from the Control section onto the canvas.",
+          "why": "So far every line always runs. An If lets the program decide whether to run something, based on a condition.",
+          "targetSelector": "[data-tutorial=\"palette-item-if\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "if_connect",
+          "stepType": "connect",
+          "instructionText": "Connect the Variable's Next handle to the If node's Prev handle.",
+          "why": "The If tests x, so x must already exist. That's why the If goes after the Variable.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"]",
+          "connection": {
+            "fromNodeType": "variable",
+            "fromHandle": "next",
+            "toNodeType": "if",
+            "toHandle": "prev"
+          },
+          "xpReward": 10
+        },
+        {
+          "stepId": "if_configure_condition",
+          "stepType": "configure",
+          "nodeType": "if",
+          "instructionText": "Set the Condition to x > 3.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"condition\"]",
+          "fieldKey": "condition",
+          "expectedValue": "^\\s*x\\s*>\\s*3\\s*$",
+          "xpReward": 5
+        },
+        {
+          "stepId": "if_drag_printf",
+          "stepType": "drag",
+          "instructionText": "Drag a Printf node from the I/O section onto the canvas. It will be what the If runs.",
+          "why": "An If on its own does nothing you can see. It needs something to run when its condition is true: here, a printf.",
+          "targetSelector": "[data-tutorial=\"palette-item-printf\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "if_connect_body",
+          "stepType": "connect",
+          "instructionText": "Connect the If node's Body handle (on its right side) to the Printf's Prev handle. The Printf only runs when the condition is true.",
+          "why": "The Body handle holds the code that runs only when the condition is true. The Next handle would run it every time, so the Printf goes on Body.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"body\"]",
+          "connection": {
+            "fromNodeType": "if",
+            "fromHandle": "body",
+            "toNodeType": "printf",
+            "toHandle": "prev"
+          },
+          "xpReward": 10,
+          "hint": "Use the handle on the right side of the If node, not the one at the bottom."
+        },
+        {
+          "stepId": "if_execute",
+          "stepType": "execute",
+          "instructionText": "Run it. x is 5, which is more than 3, so you should see Hello World.",
+          "targetSelector": "[data-tutorial=\"run-button\"]",
+          "expectedValue": "Hello World",
+          "expectedOutput": "Hello World",
+          "xpReward": 20
+        }
+      ]
+    },
+    "else-if": {
+      "description": "else if adds another condition to check when the if (or else if) before it was false. You can chain as many as you need: C checks them from top to bottom and runs only the first body whose condition is true, then skips the rest of the chain. That makes the order matter: with score >= 90, then score >= 80, then score >= 70, a score of 75 fails the first two checks and gets Grade C. In SeeC, connect an Else If node to the Next handle of an If or of another Else If.",
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_conditions_elseif.php",
+        "topic": "C Else If"
+      },
+      "starterCode": "#include <stdio.h>\n\nint main() {\n    int score = 75;\n    if (score >= 90) {\n        printf(\"Grade A\\n\");\n    }\n}\n",
+      "tutorialSteps": [
+        {
+          "stepId": "else_if_drag",
+          "stepType": "drag",
+          "instructionText": "Drag an Else If node from the Control section onto the canvas.",
+          "why": "The If only handles scores of 90 and up. An Else If adds a second check, tried only when the first one is false.",
+          "targetSelector": "[data-tutorial=\"palette-item-else-if\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "else_if_connect",
+          "stepType": "connect",
+          "instructionText": "Connect the If node's Next handle (at the bottom) to the Else If node's Prev handle.",
+          "why": "An Else If is only checked when the If before it was false, so it must be chained straight from the If's Next handle.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"]",
+          "connection": {
+            "fromNodeType": "if",
+            "fromHandle": "next",
+            "toNodeType": "else-if",
+            "toHandle": "prev"
+          },
+          "xpReward": 10
+        },
+        {
+          "stepId": "else_if_configure_condition",
+          "stepType": "configure",
+          "nodeType": "else-if",
+          "instructionText": "Set the Else If's Condition to score >= 80.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"condition\"]",
+          "fieldKey": "condition",
+          "expectedValue": "^\\s*score\\s*>=\\s*80\\s*$",
+          "xpReward": 5,
+          "hint": ">= means \"greater than or equal to\"."
+        },
+        {
+          "stepId": "else_if_drag_printf",
+          "stepType": "drag",
+          "instructionText": "Drag a new Printf node from the I/O section onto the canvas. It is what this Else If runs.",
+          "why": "Each condition in the chain needs its own code to run when it is the one that's true.",
+          "targetSelector": "[data-tutorial=\"palette-item-printf\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "else_if_connect_body",
+          "stepType": "connect",
+          "instructionText": "Connect the Else If node's Body handle (on its right side) to the new Printf's Prev handle.",
+          "why": "Code on the Else If's Body runs only when its own condition is true and the If's was false.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"body\"]",
+          "connection": {
+            "fromNodeType": "else-if",
+            "fromHandle": "body",
+            "toNodeType": "printf",
+            "toHandle": "prev"
+          },
+          "xpReward": 10,
+          "hint": "Use the handle on the right side of the Else If, and a new Printf, not the one inside the If."
+        },
+        {
+          "stepId": "else_if_configure_printf_b",
+          "stepType": "configure",
+          "nodeType": "printf",
+          "instructionText": "Set the new Printf's Format String to \"Grade B\\n\" (keep the double quotes).",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"]",
+          "fieldKey": "value",
+          "expectedValue": "^\\s*\"Grade B\\\\n\"\\s*$",
+          "xpReward": 5
+        },
+        {
+          "stepId": "else_if_drag_second",
+          "stepType": "drag",
+          "instructionText": "Add a third condition: drag another Else If node onto the canvas.",
+          "why": "A chain can have as many Else Ifs as you need. This one catches scores from 70 to 79.",
+          "targetSelector": "[data-tutorial=\"palette-item-else-if\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "else_if_connect_second",
+          "stepType": "connect",
+          "instructionText": "Connect the first Else If's Next handle (at the bottom) to the new Else If's Prev handle.",
+          "why": "The new check is tried only when both the If and the first Else If were false, so it chains from the first Else If.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"]",
+          "connection": {
+            "fromNodeType": "else-if",
+            "fromHandle": "next",
+            "toNodeType": "else-if",
+            "toHandle": "prev"
+          },
+          "xpReward": 10
+        },
+        {
+          "stepId": "else_if_configure_second",
+          "stepType": "configure",
+          "nodeType": "else-if",
+          "instructionText": "Set the new Else If's Condition to score >= 70.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"condition\"]",
+          "fieldKey": "condition",
+          "expectedValue": "^\\s*score\\s*>=\\s*70\\s*$",
+          "xpReward": 5
+        },
+        {
+          "stepId": "else_if_drag_printf_second",
+          "stepType": "drag",
+          "instructionText": "Drag one more Printf node onto the canvas for the new Else If.",
+          "why": "The third condition needs its own message too.",
+          "targetSelector": "[data-tutorial=\"palette-item-printf\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "else_if_connect_body_second",
+          "stepType": "connect",
+          "instructionText": "Connect the new Else If's Body handle (on its right side) to the newest Printf's Prev handle.",
+          "why": "This Printf runs only when score >= 70 is true and both checks above it were false.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"body\"]",
+          "connection": {
+            "fromNodeType": "else-if",
+            "fromHandle": "body",
+            "toNodeType": "printf",
+            "toHandle": "prev"
+          },
+          "xpReward": 10
+        },
+        {
+          "stepId": "else_if_configure_printf_c",
+          "stepType": "configure",
+          "nodeType": "printf",
+          "instructionText": "Set the newest Printf's Format String to \"Grade C\\n\".",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"]",
+          "fieldKey": "value",
+          "expectedValue": "^\\s*\"Grade C\\\\n\"\\s*$",
+          "xpReward": 5
+        },
+        {
+          "stepId": "else_if_execute",
+          "stepType": "execute",
+          "instructionText": "Run it. score is 75: not >= 90, not >= 80, but >= 70, so you should see Grade C and nothing else.",
+          "targetSelector": "[data-tutorial=\"run-button\"]",
+          "expectedValue": "^Grade C\\s*$",
+          "expectedOutput": "Grade C",
+          "xpReward": 20
+        }
+      ],
+      "learningObjectives": [
+        "Chain several conditions with else if",
+        "Predict which branch runs: the first true condition, checked from the top",
+        "Order conditions so each one makes sense after the ones above it"
+      ],
+      "commonMistakes": [
+        "Putting the checks in the wrong order: with score >= 70 first, a score of 95 would get Grade C.",
+        "Connecting an Else If to the Body of the If instead of its Next handle.",
+        "Writing = instead of == or >= in a condition."
+      ]
+    },
+    "else": {
+      "description": "else gives the program something to do when none of the conditions before it were true. It has no condition of its own and always comes last. Together, if, else if and else make one chain in which exactly one body runs: the first one whose condition is true, or the else when none is. In SeeC, connect an Else node to the Next handle of an If or of the last Else If.",
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_conditions_else.php",
+        "topic": "C Else"
+      },
+      "starterCode": "#include <stdio.h>\n\nint main() {\n    int score = 40;\n    if (score >= 90) {\n        printf(\"Grade A\\n\");\n    } else if (score >= 70) {\n        printf(\"Grade B\\n\");\n    }\n}\n",
+      "tutorialSteps": [
+        {
+          "stepId": "else_drag",
+          "stepType": "drag",
+          "instructionText": "score is 40, so neither condition is true and nothing is printed yet. Drag an Else node from the Control section onto the canvas.",
+          "why": "An Else catches every case the conditions above it missed. Here: any score below 70.",
+          "targetSelector": "[data-tutorial=\"palette-item-else\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "else_connect",
+          "stepType": "connect",
+          "instructionText": "Connect the Else If node's Next handle (at the bottom) to the Else node's Prev handle. The Else ends the chain.",
+          "why": "The Else belongs to the whole chain: it runs only when the If and the Else If were both false, so it goes after the last Else If.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"]",
+          "connection": {
+            "fromNodeType": "else-if",
+            "fromHandle": "next",
+            "toNodeType": "else",
+            "toHandle": "prev"
+          },
+          "xpReward": 10
+        },
+        {
+          "stepId": "else_drag_printf",
+          "stepType": "drag",
+          "instructionText": "Drag a new Printf node from the I/O section onto the canvas. It will be what the Else runs.",
+          "why": "The Else needs code of its own to run.",
+          "targetSelector": "[data-tutorial=\"palette-item-printf\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "else_connect_body",
+          "stepType": "connect",
+          "instructionText": "Connect the Else node's Body handle (on its right side) to the new Printf's Prev handle.",
+          "why": "Code on the Else's Body handle runs only when every condition above it was false.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"body\"]",
+          "connection": {
+            "fromNodeType": "else",
+            "fromHandle": "body",
+            "toNodeType": "printf",
+            "toHandle": "prev"
+          },
+          "xpReward": 10,
+          "hint": "Drag in a new Printf; don't move the ones inside the If or the Else If."
+        },
+        {
+          "stepId": "else_configure_printf",
+          "stepType": "configure",
+          "nodeType": "printf",
+          "instructionText": "Set the new Printf's Format String to \"Grade F\\n\" (keep the double quotes).",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"]",
+          "fieldKey": "value",
+          "expectedValue": "^\\s*\"Grade F\\\\n\"\\s*$",
+          "xpReward": 5
+        },
+        {
+          "stepId": "else_execute",
+          "stepType": "execute",
+          "instructionText": "Run it. score is 40: not >= 90 and not >= 70, so the Else runs and you should see Grade F.",
+          "targetSelector": "[data-tutorial=\"run-button\"]",
+          "expectedValue": "^Grade F\\s*$",
+          "expectedOutput": "Grade F",
+          "xpReward": 20
+        }
+      ],
+      "learningObjectives": [
+        "End an if / else if chain with else",
+        "Know that exactly one body in the chain runs",
+        "Read a full if / else if / else chain and predict its output"
+      ],
+      "commonMistakes": [
+        "Giving the Else a condition: else has none; use Else If for that.",
+        "Connecting the Else somewhere other than the end of the chain (the last If or Else If's Next handle).",
+        "Expecting more than one branch to run: only the first true one (or the else) does."
+      ]
+    },
+    "switch": {
+      "description": "A switch picks one of several paths based on the value of one variable. Each case lists one value; when the variable equals it, that case's code runs. A break at the end of a case jumps out of the switch: without it, C keeps going into the next case's code (\"falling through\"). A default case, written last, runs when no case matches, like the else at the end of an if / else if chain. In SeeC, connect the first Case to the Switch's Body handle, chain the other cases from each Case's Next handle, and leave a Case's Value empty to make it the default.",
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_switch.php",
+        "topic": "C Switch"
+      },
+      "starterCode": "#include <stdio.h>\n\nint main() {\n    int day = 2;\n}\n",
+      "tutorialSteps": [
+        {
+          "stepId": "switch_drag",
+          "stepType": "drag",
+          "instructionText": "Drag a Switch node from the Control section onto the canvas.",
+          "why": "The program should print the name of the day stored in day. A Switch picks one path by the value of a single variable.",
+          "targetSelector": "[data-tutorial=\"palette-item-switch\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "switch_connect",
+          "stepType": "connect",
+          "instructionText": "Connect the Variable's Next handle to the Switch node's Prev handle.",
+          "why": "The Switch reads day, so day must exist first: the Switch goes after the Variable.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"]",
+          "connection": {
+            "fromNodeType": "variable",
+            "fromHandle": "next",
+            "toNodeType": "switch",
+            "toHandle": "prev"
+          },
+          "xpReward": 10
+        },
+        {
+          "stepId": "switch_configure_condition",
+          "stepType": "configure",
+          "nodeType": "switch",
+          "instructionText": "Set the Switch's Variable to day: the switch picks a case by day's value.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"condition\"]",
+          "fieldKey": "condition",
+          "expectedValue": "^\\s*day\\s*$",
+          "xpReward": 5
+        },
+        {
+          "stepId": "switch_drag_case_1",
+          "stepType": "drag",
+          "instructionText": "A switch needs cases. Drag a Case node from the Control section onto the canvas.",
+          "why": "Each Case is one value the switch can match. This first one is for day 1.",
+          "targetSelector": "[data-tutorial=\"palette-item-case\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "switch_connect_case_1",
+          "stepType": "connect",
+          "instructionText": "Connect the Switch node's Body handle (on its right side) to the Case node's Prev handle.",
+          "why": "The cases live inside the switch, so the first one hangs from the Switch's Body handle.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"]",
+          "connection": {
+            "fromNodeType": "switch",
+            "fromHandle": "body",
+            "toNodeType": "case",
+            "toHandle": "prev"
+          },
+          "xpReward": 10
+        },
+        {
+          "stepId": "switch_configure_case_1",
+          "stepType": "configure",
+          "nodeType": "case",
+          "instructionText": "Set the Case's Value to 1.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"condition\"]",
+          "fieldKey": "condition",
+          "expectedValue": "^\\s*1\\s*$",
+          "xpReward": 5
+        },
+        {
+          "stepId": "switch_drag_printf_1",
+          "stepType": "drag",
+          "instructionText": "Drag a Printf node from the I/O section onto the canvas. It is what case 1 runs.",
+          "why": "Each case needs its own code to run when it matches.",
+          "targetSelector": "[data-tutorial=\"palette-item-printf\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "switch_connect_printf_1",
+          "stepType": "connect",
+          "instructionText": "Connect the Case node's Body handle (on its right side) to the Printf's Prev handle.",
+          "why": "Code on a Case's Body runs when day equals that case's value.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"body\"]",
+          "connection": {
+            "fromNodeType": "case",
+            "fromHandle": "body",
+            "toNodeType": "printf",
+            "toHandle": "prev"
+          },
+          "xpReward": 10
+        },
+        {
+          "stepId": "switch_configure_printf_1",
+          "stepType": "configure",
+          "nodeType": "printf",
+          "instructionText": "Set the Printf's Format String to \"Monday\\n\" (keep the double quotes).",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"]",
+          "fieldKey": "value",
+          "expectedValue": "^\\s*\"Monday\\\\n\"\\s*$",
+          "xpReward": 5
+        },
+        {
+          "stepId": "switch_drag_break_1",
+          "stepType": "drag",
+          "instructionText": "Drag a Break node from the Control section onto the canvas.",
+          "why": "Without a break, C doesn't stop at the end of a case: it carries on into the next case's code (\"falls through\"). A break jumps out of the switch.",
+          "targetSelector": "[data-tutorial=\"palette-item-break\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "switch_connect_break_1",
+          "stepType": "connect",
+          "instructionText": "Connect the Printf's Next handle (at the bottom) to the Break's Prev handle, so case 1 ends with break.",
+          "why": "The break must come after the case's code, at the end of the case.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"]",
+          "connection": {
+            "fromNodeType": "printf",
+            "fromHandle": "next",
+            "toNodeType": "break",
+            "toHandle": "prev"
+          },
+          "xpReward": 10
+        },
+        {
+          "stepId": "switch_drag_case_2",
+          "stepType": "drag",
+          "instructionText": "Add a second option: drag another Case node onto the canvas.",
+          "why": "A switch can have as many cases as you need. This one is for day 2.",
+          "targetSelector": "[data-tutorial=\"palette-item-case\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "switch_connect_case_2",
+          "stepType": "connect",
+          "instructionText": "Connect the first Case's Next handle (at the bottom) to the new Case's Prev handle.",
+          "why": "Cases are listed one after another inside the switch, so the second is chained from the first Case's Next handle.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"]",
+          "connection": {
+            "fromNodeType": "case",
+            "fromHandle": "next",
+            "toNodeType": "case",
+            "toHandle": "prev"
+          },
+          "xpReward": 10
+        },
+        {
+          "stepId": "switch_configure_case_2",
+          "stepType": "configure",
+          "nodeType": "case",
+          "instructionText": "Set the new Case's Value to 2.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"condition\"]",
+          "fieldKey": "condition",
+          "expectedValue": "^\\s*2\\s*$",
+          "xpReward": 5
+        },
+        {
+          "stepId": "switch_drag_printf_2",
+          "stepType": "drag",
+          "instructionText": "Drag a new Printf node onto the canvas for case 2.",
+          "why": "Case 2 needs its own message.",
+          "targetSelector": "[data-tutorial=\"palette-item-printf\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "switch_connect_printf_2",
+          "stepType": "connect",
+          "instructionText": "Connect the new Case's Body handle (on its right side) to the new Printf's Prev handle.",
+          "why": "This Printf runs only when day is 2.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"body\"]",
+          "connection": {
+            "fromNodeType": "case",
+            "fromHandle": "body",
+            "toNodeType": "printf",
+            "toHandle": "prev"
+          },
+          "xpReward": 10,
+          "hint": "Use the new Case and the new Printf, not the ones for case 1."
+        },
+        {
+          "stepId": "switch_configure_printf_2",
+          "stepType": "configure",
+          "nodeType": "printf",
+          "instructionText": "Set the new Printf's Format String to \"Tuesday\\n\".",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"]",
+          "fieldKey": "value",
+          "expectedValue": "^\\s*\"Tuesday\\\\n\"\\s*$",
+          "xpReward": 5
+        },
+        {
+          "stepId": "switch_drag_break_2",
+          "stepType": "drag",
+          "instructionText": "Drag another Break node onto the canvas.",
+          "why": "Case 2 needs its own break too, or day 2 would also run the next case's code.",
+          "targetSelector": "[data-tutorial=\"palette-item-break\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "switch_connect_break_2",
+          "stepType": "connect",
+          "instructionText": "Connect the new Printf's Next handle (at the bottom) to the new Break's Prev handle.",
+          "why": "The break ends case 2 and leaves the switch.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"]",
+          "connection": {
+            "fromNodeType": "printf",
+            "fromHandle": "next",
+            "toNodeType": "break",
+            "toHandle": "prev"
+          },
+          "xpReward": 10
+        },
+        {
+          "stepId": "switch_drag_default",
+          "stepType": "drag",
+          "instructionText": "Last, a default case: drag one more Case node onto the canvas and leave its Value empty.",
+          "why": "A Case with an empty Value becomes default: it runs when day matches none of the cases, like the else at the end of an if chain.",
+          "targetSelector": "[data-tutorial=\"palette-item-case\"]",
+          "xpReward": 10,
+          "hint": "Don't type anything in its Value: empty means default."
+        },
+        {
+          "stepId": "switch_connect_default",
+          "stepType": "connect",
+          "instructionText": "Connect case 2's Next handle (at the bottom) to the empty Case's Prev handle. default always comes last.",
+          "why": "default is checked only after every other case failed to match, so it goes at the end of the list.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"]",
+          "connection": {
+            "fromNodeType": "case",
+            "fromHandle": "next",
+            "toNodeType": "case",
+            "toHandle": "prev"
+          },
+          "xpReward": 10
+        },
+        {
+          "stepId": "switch_drag_printf_default",
+          "stepType": "drag",
+          "instructionText": "Drag one more Printf node onto the canvas for the default case.",
+          "why": "The default case needs a message too.",
+          "targetSelector": "[data-tutorial=\"palette-item-printf\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "switch_connect_printf_default",
+          "stepType": "connect",
+          "instructionText": "Connect the default Case's Body handle (on its right side) to the newest Printf's Prev handle.",
+          "why": "This Printf runs only when day is neither 1 nor 2.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"body\"]",
+          "connection": {
+            "fromNodeType": "case",
+            "fromHandle": "body",
+            "toNodeType": "printf",
+            "toHandle": "prev"
+          },
+          "xpReward": 10
+        },
+        {
+          "stepId": "switch_configure_printf_default",
+          "stepType": "configure",
+          "nodeType": "printf",
+          "instructionText": "Set the newest Printf's Format String to \"Another day\\n\".",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"]",
+          "fieldKey": "value",
+          "expectedValue": "^\\s*\"Another day\\\\n\"\\s*$",
+          "xpReward": 5
+        },
+        {
+          "stepId": "switch_execute",
+          "stepType": "execute",
+          "instructionText": "Run it. day is 2, so case 2 runs, its break leaves the switch, and you should see only Tuesday.",
+          "targetSelector": "[data-tutorial=\"run-button\"]",
+          "expectedValue": "^Tuesday\\s*$",
+          "expectedOutput": "Tuesday",
+          "xpReward": 20
+        }
+      ],
+      "learningObjectives": [
+        "Choose one of several paths by a variable's value with switch",
+        "List several cases and end each one with break",
+        "Add a default case for values no case matches",
+        "Explain fall-through: what happens when a break is missing"
+      ],
+      "commonMistakes": [
+        "Forgetting break: the next case's code runs too (\"fall-through\").",
+        "Putting default anywhere but last in SeeC's chain of cases.",
+        "Using a switch for ranges like score >= 90: a case only matches one exact value; use if / else if for ranges.",
+        "Connecting the first Case to the Switch's Next handle instead of its Body."
+      ],
+      "displayName": "Switch and Case",
+      "theoryNote": "**switch, case, break and default.** The switch compares one variable with each case's value, top to bottom, and jumps to the first match. From there the code runs until a break, which leaves the switch. Without break it keeps going into the next case (fall-through). default runs when nothing matched.\n\n| day | What runs |\n| --- | --- |\n| 1 | case 1: Monday, then break |\n| 2 | case 2: Tuesday, then break |\n| anything else | default: Another day |"
+    },
+    "case": {
+      "description": "A case is one option inside a switch. If the switch variable equals the case value, the code in the case's Body runs. Leave the value empty to make a default case, which runs when no other case matches. Each case usually ends with a Break node, otherwise execution 'falls through' into the next case.",
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_switch.php",
+        "topic": "C Switch (case and default)"
+      },
+      "commonMistakes": [
+        "Forgetting break at the end of a case, so the next case runs too."
+      ],
+      "tutorialSteps": [],
+      "taughtIn": "switch"
+    },
+    "break": {
+      "description": "break immediately exits the nearest loop or switch. In a switch it stops execution from falling into the next case. In a loop it ends the loop early, even if the loop's condition is still true, and the program carries on after the loop.",
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_break_continue.php",
+        "topic": "C Break and Continue"
+      },
+      "starterCode": "#include <stdio.h>\n\nint main() {\n    for (int i = 0; i < 5; i++) {\n        if (i == 2) {\n        }\n        printf(\"%d\\n\", i);\n    }\n}\n",
+      "tutorialSteps": [
+        {
+          "stepId": "break_drag",
+          "stepType": "drag",
+          "instructionText": "This loop, for (int i = 0; i < 5; i++), starts i at 0, runs while i < 5 and adds 1 after each pass, so it prints 0 to 4. Drag a Break node from the Control section onto the canvas.",
+          "why": "To stop a loop early, before its condition becomes false, you need break.",
+          "targetSelector": "[data-tutorial=\"palette-item-break\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "break_connect",
+          "stepType": "connect",
+          "instructionText": "Put the Break inside the If: connect the If node's Body handle (on its right side) to the Break's Prev handle.",
+          "why": "The loop should stop only when i is 2, so the Break goes on the If's Body. Anywhere else it would stop the loop on the first pass.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"]",
+          "connection": {
+            "fromNodeType": "if",
+            "fromHandle": "body",
+            "toNodeType": "break",
+            "toHandle": "prev"
+          },
+          "xpReward": 10
+        },
+        {
+          "stepId": "break_execute",
+          "stepType": "execute",
+          "instructionText": "Run it. Pass 1 (i = 0) prints 0, pass 2 (i = 1) prints 1, and on pass 3 i is 2, so the If's break ends the loop before the printf. You should see only 0 and 1.",
+          "targetSelector": "[data-tutorial=\"run-button\"]",
+          "expectedValue": "^0\\r?\\n1\\r?\\n?$",
+          "expectedOutput": "0\n1",
+          "xpReward": 20
+        }
+      ]
+    },
+    "while": {
+      "description": "A while loop repeats the code on its Body handle as long as its condition stays true. The condition is checked before every repetition, so if it is false from the start the body never runs. Something in the body must eventually make the condition false (for example x++), or the loop runs forever.",
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_while_loop.php",
+        "topic": "C While Loop"
+      },
+      "commonMistakes": [
+        "Never changing the loop variable, which creates an infinite loop."
+      ],
+      "starterCode": "#include <stdio.h>\n\nint main() {\n    int x = 0;\n    printf(\"%d\\n\", x);\n    x += 1;\n}\n",
+      "tutorialSteps": [
+        {
+          "stepId": "while_drag",
+          "stepType": "drag",
+          "instructionText": "This program prints x and adds 1 to it, once. Drag a While node from the Control section onto the canvas to repeat that.",
+          "why": "Copying the same lines again and again isn't practical. A While loop repeats them for you as long as its condition is true.",
+          "targetSelector": "[data-tutorial=\"palette-item-while\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "while_connect",
+          "stepType": "connect",
+          "instructionText": "Connect the Variable's Next handle to the While node's Prev handle. The Printf and Math nodes come loose: they go inside the loop next.",
+          "why": "The loop's condition uses x, so x must be created first. That's why the While follows the Variable.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"]",
+          "connection": {
+            "fromNodeType": "variable",
+            "fromHandle": "next",
+            "toNodeType": "while",
+            "toHandle": "prev"
+          },
+          "xpReward": 10
+        },
+        {
+          "stepId": "while_configure_condition",
+          "stepType": "configure",
+          "nodeType": "while",
+          "instructionText": "Set the Condition to x < 3. This is what goes inside while ( ... ): the loop keeps repeating while it is true.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"condition\"]",
+          "fieldKey": "condition",
+          "expectedValue": "^\\s*x\\s*<\\s*3\\s*$",
+          "xpReward": 5,
+          "why": "Before every pass the loop asks: is x < 3? x starts at 0, so: 0 < 3 yes, run; x becomes 1. 1 < 3 yes, run; x becomes 2. 2 < 3 yes, run; x becomes 3. 3 < 3 no, stop. That's three passes, printing 0, 1 and 2."
+        },
+        {
+          "stepId": "while_connect_body",
+          "stepType": "connect",
+          "instructionText": "Connect the While node's Body handle (on its right side) to the Printf's Prev handle. The Printf and the x += 1 after it now repeat.",
+          "why": "Only what's on the Body handle is repeated. Moving the Printf (and the x += 1 after it) there makes them run on every pass.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"body\"]",
+          "connection": {
+            "fromNodeType": "while",
+            "fromHandle": "body",
+            "toNodeType": "printf",
+            "toHandle": "prev"
+          },
+          "xpReward": 10,
+          "hint": "Without x += 1 inside the loop, x would never reach 3 and the loop would never stop."
+        },
+        {
+          "stepId": "while_execute",
+          "stepType": "execute",
+          "instructionText": "Run it. You should see 0, 1 and 2, each on its own line. When x reaches 3, x < 3 is false and the loop stops.",
+          "targetSelector": "[data-tutorial=\"run-button\"]",
+          "expectedValue": "^0\\r?\\n1\\r?\\n2\\r?\\n?$",
+          "expectedOutput": "0\n1\n2",
+          "xpReward": 20
+        }
+      ],
+      "theoryNote": "**What goes inside while ( ... )** is one condition. Before each pass, C checks it: true means run the body once more, false means leave the loop.\n\n```c\nint x = 0;\nwhile (x < 3) {      // keep going while x is less than 3\n    printf(\"%d\\n\", x);\n    x += 1;          // without this, x stays 0 and the loop never ends\n}\n```\n\n| Pass | x at the check | `x < 3?` | Prints | x after the pass |\n| --- | --- | --- | --- | --- |\n| 1 | 0 | yes | 0 | 1 |\n| 2 | 1 | yes | 1 | 2 |\n| 3 | 2 | yes | 2 | 3 |\n| - | 3 | no: stop |  |  |\n\nSomething in the body must move the condition towards false (here x += 1), or the loop runs forever."
+    },
+    "do-while": {
+      "description": "A do-while loop is like a while loop, but it checks its condition after running the body instead of before. That means the body always runs at least once. It is useful for things like menus, where you want to show the options once before asking whether to repeat.",
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_do_while_loop.php",
+        "topic": "C Do/While Loop"
+      },
+      "starterCode": "#include <stdio.h>\n\nint main() {\n    int x = 0;\n    printf(\"%d\\n\", x);\n    x += 1;\n}\n",
+      "tutorialSteps": [
+        {
+          "stepId": "do_while_drag",
+          "stepType": "drag",
+          "instructionText": "This program prints x and adds 1 to it, once. Drag a Do-While node from the Control section onto the canvas to repeat that.",
+          "why": "A Do-While repeats code like a While, but it always runs the code once before checking the condition.",
+          "targetSelector": "[data-tutorial=\"palette-item-do-while\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "do_while_connect",
+          "stepType": "connect",
+          "instructionText": "Connect the Variable's Next handle to the Do-While node's Prev handle. The Printf and Math nodes come loose: they go inside the loop next.",
+          "why": "The loop's condition uses x, so x must be created first. That's why the Do-While follows the Variable.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"]",
+          "connection": {
+            "fromNodeType": "variable",
+            "fromHandle": "next",
+            "toNodeType": "do-while",
+            "toHandle": "prev"
+          },
+          "xpReward": 10
+        },
+        {
+          "stepId": "do_while_configure_condition",
+          "stepType": "configure",
+          "nodeType": "do-while",
+          "instructionText": "Set the Condition to x < 3. In do { ... } while (x < 3); it is checked after each pass.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"condition\"]",
+          "fieldKey": "condition",
+          "expectedValue": "^\\s*x\\s*<\\s*3\\s*$",
+          "xpReward": 5,
+          "why": "A do-while runs the body first and asks afterwards: is x < 3? After pass 1 x is 1 (yes, again), after pass 2 x is 2 (yes), after pass 3 x is 3 (no, stop). The body always runs at least once, even if the condition is false from the start."
+        },
+        {
+          "stepId": "do_while_connect_body",
+          "stepType": "connect",
+          "instructionText": "Connect the Do-While node's Body handle (on its right side) to the Printf's Prev handle. The Printf and the x += 1 after it now repeat.",
+          "why": "Only what's on the Body handle is repeated. Moving the Printf (and the x += 1 after it) there makes them run on every pass.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"body\"]",
+          "connection": {
+            "fromNodeType": "do-while",
+            "fromHandle": "body",
+            "toNodeType": "printf",
+            "toHandle": "prev"
+          },
+          "xpReward": 10,
+          "hint": "Without x += 1 inside the loop, x would never reach 3 and the loop would never stop."
+        },
+        {
+          "stepId": "do_while_execute",
+          "stepType": "execute",
+          "instructionText": "Run it. You should see 0, 1 and 2, each on its own line.",
+          "targetSelector": "[data-tutorial=\"run-button\"]",
+          "expectedValue": "^0\\r?\\n1\\r?\\n2\\r?\\n?$",
+          "expectedOutput": "0\n1\n2",
+          "xpReward": 20
+        }
+      ],
+      "theoryNote": "**do { ... } while (condition);** runs the body first, then checks the condition at the bottom.\n\n```c\nint x = 0;\ndo {\n    printf(\"%d\\n\", x);\n    x += 1;\n} while (x < 3);   // checked after each pass; note the semicolon\n```\n\n| Pass | Prints | x after the pass | `x < 3?` |\n| --- | --- | --- | --- |\n| 1 | 0 | 1 | yes, again |\n| 2 | 1 | 2 | yes, again |\n| 3 | 2 | 3 | no: stop |\n\nThe difference from while: if x started at 10, while (x < 10) would print nothing, but the do-while would still print 10 once."
+    },
+    "for": {
+      "id": "for_loop_node",
+      "displayName": "For Loop",
+      "description": "A for loop repeats a block of code a set number of times. It has three parts separated by semicolons: Init runs once at the start (int i = 0 creates a counter), Condition is checked before every repetition (i < 5 means 'keep going while i is less than 5'), and Increment runs after every repetition (i++ adds 1 to i). Whatever you connect to the loop's Body handle runs once per repetition. With i = 0 and i < 5, the body runs for i = 0, 1, 2, 3 and 4 — five times.",
+      "learningObjectives": [
+        "Name the three parts of a for loop: init, condition, increment",
+        "Predict how many times a loop body runs",
+        "Use the loop counter inside the loop body"
+      ],
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_for_loop.php",
+        "topic": "C For Loop",
+        "additionalUrls": [
+          "https://www.w3schools.com/c/c_operators.php"
+        ]
+      },
+      "fields": {
+        "init": {
+          "helpText": "Runs once before the loop starts. No semicolon needed."
+        },
+        "condition": {
+          "required": true,
+          "helpText": "The loop continues while this is true."
+        },
+        "increment": {
+          "helpText": "Runs after each pass of the body."
+        }
+      },
+      "completeProgram": "#include <stdio.h>\n\nint main() {\n    for (int i = 0; i < 5; i++) {\n        printf(\"%d\\n\", i);\n    }\n    return 0;\n}\n",
+      "tutorialSteps": [
+        {
+          "stepId": "for_drag",
+          "stepType": "drag",
+          "instructionText": "Drag a For node from the Control section onto the canvas, below Main.",
+          "why": "To repeat something a fixed number of times, a For loop keeps a counter for you.",
+          "targetSelector": "[data-tutorial=\"palette-item-for\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "for_connect_main",
+          "stepType": "connect",
+          "instructionText": "Connect Main's Next handle to the For node's Prev handle, so the loop runs inside main.",
+          "why": "Nothing runs unless it's inside main. Connecting Main to the For puts the loop into the program.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"]",
+          "connection": {
+            "fromNodeType": "main",
+            "fromHandle": "next",
+            "toNodeType": "for",
+            "toHandle": "prev"
+          },
+          "xpReward": 5
+        },
+        {
+          "stepId": "for_configure_condition",
+          "stepType": "configure",
+          "nodeType": "for",
+          "instructionText": "Fill in the three parts of for ( ... ; ... ; ... ): Init int i = 0, Condition i < 5, Increment i++.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"init\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"condition\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"increment\"]",
+          "fieldKey": "condition",
+          "expectedValue": "^\\s*i\\s*<\\s*5\\s*$",
+          "hint": "i < 5 (not i <= 5): with <= the loop would also run for i = 5, six passes.",
+          "xpReward": 10,
+          "why": "Init int i = 0 runs once, before the loop: it creates the counter i and starts it at 0. Condition i < 5 is checked before every pass: while it's true, the body runs. Increment i++ runs after every pass and adds 1 to i. So i goes 0, 1, 2, 3, 4; when i becomes 5, i < 5 is false and the loop stops: five passes.",
+          "expectedFields": {
+            "init": "^\\s*int\\s+i\\s*=\\s*0\\s*$",
+            "condition": "^\\s*i\\s*<\\s*5\\s*$",
+            "increment": "^\\s*(i\\+\\+|\\+\\+i|i\\s*\\+=\\s*1|i\\s*=\\s*i\\s*\\+\\s*1)\\s*$"
+          }
+        },
+        {
+          "stepId": "for_drag_printf",
+          "stepType": "drag",
+          "instructionText": "Drag a Printf node from the I/O section onto the canvas. It will be what the loop repeats.",
+          "why": "The loop needs something to repeat: here, a printf that shows the counter.",
+          "targetSelector": "[data-tutorial=\"palette-item-printf\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "for_connect_body",
+          "stepType": "connect",
+          "instructionText": "Connect the For node's Body handle (on its right side) to the Printf's Prev handle. Anything on the Body handle is repeated.",
+          "why": "Only what's on the Body handle is repeated. On the Next handle, the Printf would run just once, after the loop.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"body\"]",
+          "connection": {
+            "fromNodeType": "for",
+            "fromHandle": "body",
+            "toNodeType": "printf",
+            "toHandle": "prev"
+          },
+          "hint": "Use the handle on the right side of the For node, not the one at the bottom.",
+          "xpReward": 10
+        },
+        {
+          "stepId": "for_configure_printf",
+          "stepType": "configure",
+          "nodeType": "printf",
+          "instructionText": "Set the Printf Format String to \"%d\\n\" and Arguments to i to print the counter.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"params\"]",
+          "fieldKey": "params",
+          "expectedValue": "^\\s*i\\s*$",
+          "expectedFields": {
+            "value": "^\\s*\"%d\\\\n\"\\s*$",
+            "params": "^\\s*i\\s*$"
+          },
+          "xpReward": 10,
+          "why": "%d is a placeholder for a whole number, and the Argument i fills it in. Each pass, i has a new value, so each line shows a different number."
+        },
+        {
+          "stepId": "for_execute",
+          "stepType": "execute",
+          "instructionText": "Run it. You should see 0 to 4, each on its own line: one line per pass, and i is 5 when the loop stops (5 < 5 is false).",
+          "targetSelector": "[data-tutorial=\"run-button\"]",
+          "expectedValue": "^0\\r?\\n1\\r?\\n2\\r?\\n3\\r?\\n4\\r?\\n?$",
+          "expectedOutput": "0\n1\n2\n3\n4",
+          "xpReward": 30
+        }
+      ],
+      "commonMistakes": [
+        "Connecting the repeated statement to Next instead of Body — it then runs only once, after the loop.",
+        "Using i <= 5 when you want five passes; that runs six times.",
+        "Forgetting the increment, which creates an infinite loop."
+      ],
+      "theoryNote": "**The three parts inside for ( init ; condition ; increment )**\n\n```c\nfor (int i = 0; i < 5; i++) {\n    printf(\"%d\\n\", i);\n}\n```\n\n| Part | Code | When it runs | What it does |\n| --- | --- | --- | --- |\n| Init | `int i = 0` | once, at the start | creates the counter i, starting at 0 |\n| Condition | `i < 5` | before every pass | true: run the body; false: leave the loop |\n| Increment | `i++` | after every pass | adds 1 to i |\n\n| Pass | i | `i < 5?` | Prints |\n| --- | --- | --- | --- |\n| 1 | 0 | yes | 0 |\n| 2 | 1 | yes | 1 |\n| 3 | 2 | yes | 2 |\n| 4 | 3 | yes | 3 |\n| 5 | 4 | yes | 4 |\n| - | 5 | no: stop |  |\n\nSo i < 5 starting from 0 means five passes (0 to 4). To count 1 to 5 instead, use int i = 1; i <= 5; i++."
+    },
+    "continue": {
+      "description": "continue skips the rest of the current repetition of a loop and jumps straight to the next one. In a for loop the increment still runs. Use it to ignore certain values, for example skipping even numbers, without stopping the whole loop like break does.",
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_break_continue.php",
+        "topic": "C Break and Continue"
+      },
+      "starterCode": "#include <stdio.h>\n\nint main() {\n    for (int i = 0; i < 4; i++) {\n        if (i == 1) {\n        }\n        printf(\"%d\\n\", i);\n    }\n}\n",
+      "tutorialSteps": [
+        {
+          "stepId": "continue_drag",
+          "stepType": "drag",
+          "instructionText": "This loop, for (int i = 0; i < 4; i++), starts i at 0, runs while i < 4 and adds 1 after each pass, so it prints 0 to 3. Drag a Continue node from the Control section onto the canvas.",
+          "why": "To skip one pass of a loop without stopping the whole loop, you use continue.",
+          "targetSelector": "[data-tutorial=\"palette-item-continue\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "continue_connect",
+          "stepType": "connect",
+          "instructionText": "Put the Continue inside the If: connect the If node's Body handle (on its right side) to the Continue's Prev handle.",
+          "why": "Only the pass where i is 1 should be skipped, so the Continue goes on the If's Body.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"]",
+          "connection": {
+            "fromNodeType": "if",
+            "fromHandle": "body",
+            "toNodeType": "continue",
+            "toHandle": "prev"
+          },
+          "xpReward": 10
+        },
+        {
+          "stepId": "continue_execute",
+          "stepType": "execute",
+          "instructionText": "Run it. When i is 1, continue skips the rest of that pass (the printf) and jumps to i++, so the loop goes on with i = 2. You should see 0, 2 and 3.",
+          "targetSelector": "[data-tutorial=\"run-button\"]",
+          "expectedValue": "^0\\r?\\n2\\r?\\n3\\r?\\n?$",
+          "expectedOutput": "0\n2\n3",
+          "xpReward": 20
+        }
+      ]
+    },
+    "array": {
+      "description": "An array stores several values of the same type under one name, like a row of numbered boxes. int nums[5]; makes room for five ints. You reach each box by its index in square brackets, starting at 0, so the boxes are nums[0] to nums[4]. You can fill an array when you create it with values in curly braces, such as {1, 2, 3}.",
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_arrays.php",
+        "topic": "C Arrays"
+      },
+      "commonMistakes": [
+        "Using index 5 in an array of size 5 — the last valid index is 4."
+      ],
+      "starterCode": "#include <stdio.h>\n\nint main() {\n    printf(\"%d\\n\", nums[1]);\n}\n",
+      "tutorialSteps": [
+        {
+          "stepId": "array_drag",
+          "stepType": "drag",
+          "instructionText": "This program prints nums[1], but nums doesn't exist yet. Drag an Array node from the Data section onto the canvas.",
+          "why": "The program needs several numbers under one name, nums. An Array stores a whole row of values.",
+          "targetSelector": "[data-tutorial=\"palette-item-array\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "array_connect",
+          "stepType": "connect",
+          "instructionText": "Create the array before printing: connect Main's Next handle to the Array's Prev handle, then the Array's Next handle to Printf.",
+          "why": "nums must exist before printf reads nums[1]. That's why the Array goes between Main and the Printf.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"], .react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"next\"]",
+          "connection": {
+            "fromNodeType": "main",
+            "fromHandle": "next",
+            "toNodeType": "array",
+            "toHandle": "prev"
+          },
+          "xpReward": 10,
+          "connections": [
+            {
+              "fromNodeType": "main",
+              "fromHandle": "next",
+              "toNodeType": "array",
+              "toHandle": "prev"
+            },
+            {
+              "fromNodeType": "array",
+              "fromHandle": "next",
+              "toNodeType": "printf",
+              "toHandle": "prev"
+            }
+          ]
+        },
+        {
+          "stepId": "array_configure",
+          "stepType": "configure",
+          "nodeType": "array",
+          "instructionText": "Set Name to nums, Size to 3 and Initial Values to 10, 20, 30.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"varName\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"size\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"]",
+          "fieldKey": "value",
+          "expectedValue": "^\\s*10\\s*,\\s*20\\s*,\\s*30\\s*$",
+          "xpReward": 5,
+          "expectedFields": {
+            "varName": "^\\s*nums\\s*$",
+            "size": "^\\s*3\\s*$",
+            "value": "^\\s*10\\s*,\\s*20\\s*,\\s*30\\s*$"
+          }
+        },
+        {
+          "stepId": "array_execute",
+          "stepType": "execute",
+          "instructionText": "Run it. Counting starts at 0, so nums[1] is the second value: you should see 20.",
+          "targetSelector": "[data-tutorial=\"run-button\"]",
+          "expectedValue": "^20\\r?\\n?$",
+          "expectedOutput": "20",
+          "xpReward": 20
+        }
+      ]
+    },
+    "function-def": {
+      "description": "A function is a named block of code you can run whenever you need it, so you don't have to repeat yourself. Using one takes two parts. Defining it writes what it does: a return type (void if it gives nothing back), a name, the parameters it takes (such as int a) and the code inside. Calling it, by writing its name with brackets like greet(), makes that code run; each call runs it again. In SeeC, a Define Func node defines a function (the statements on its Body handle are its code; definitions are written above main), and a Call Func node inside main calls it.",
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_functions.php",
+        "topic": "C Functions",
+        "additionalUrls": [
+          "https://www.w3schools.com/c/c_functions_parameters.php"
+        ]
+      },
+      "starterCode": "#include <stdio.h>\n\nint main() {\n}\n",
+      "tutorialSteps": [
+        {
+          "stepId": "function_def_drag",
+          "stepType": "drag",
+          "instructionText": "Drag a Define Func node from the Structure section onto the canvas.",
+          "why": "A function is a named block of code you can run whenever you need it. First you define it (write what it does), then you call it (make it run). A Define Func node defines one.",
+          "targetSelector": "[data-tutorial=\"palette-item-function-def\"]",
+          "xpReward": 10,
+          "hint": "Functions don't connect to Main: they're written above it."
+        },
+        {
+          "stepId": "function_def_configure",
+          "stepType": "configure",
+          "nodeType": "function-def",
+          "instructionText": "Set Name to greet and clear Parameters: greet needs no inputs. Return Type stays void, because greet gives nothing back.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"varName\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"params\"]",
+          "fieldKey": "params",
+          "expectedValue": "^\\s*$",
+          "xpReward": 5,
+          "expectedFields": {
+            "varName": "^\\s*greet\\s*$",
+            "params": "^\\s*$"
+          }
+        },
+        {
+          "stepId": "function_def_drag_printf",
+          "stepType": "drag",
+          "instructionText": "Drag a Printf node from the I/O section onto the canvas. It will be what greet does.",
+          "why": "The function needs something to do when it runs: here, print a message.",
+          "targetSelector": "[data-tutorial=\"palette-item-printf\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "function_def_connect_body",
+          "stepType": "connect",
+          "instructionText": "Connect the Define Func node's Body handle (at the bottom) to the Printf's Prev handle. That Printf is what greet does.",
+          "why": "Code on the Define Func's Body handle becomes the inside of the function. That's what runs each time greet is called.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"next\"]",
+          "connection": {
+            "fromNodeType": "function-def",
+            "fromHandle": "next",
+            "toNodeType": "printf",
+            "toHandle": "prev"
+          },
+          "xpReward": 10
+        },
+        {
+          "stepId": "function_def_configure_printf",
+          "stepType": "configure",
+          "nodeType": "printf",
+          "instructionText": "Set the Printf's Format String to \"Hi from greet!\\n\" and clear its Arguments. This is greet's whole job.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"params\"]",
+          "fieldKey": "value",
+          "expectedValue": "^\\s*\"Hi from greet!\\\\n\"\\s*$",
+          "xpReward": 5,
+          "expectedFields": {
+            "value": "^\\s*\"Hi from greet!\\\\n\"\\s*$",
+            "params": "^\\s*$"
+          }
+        },
+        {
+          "stepId": "function_call_drag",
+          "stepType": "drag",
+          "instructionText": "greet is defined, but nothing runs it yet. Drag a Call Func node from the I/O section onto the canvas.",
+          "why": "Defining a function doesn't run it. A Call Func node inside main is how the program tells greet to run.",
+          "targetSelector": "[data-tutorial=\"palette-item-function-call\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "function_call_connect",
+          "stepType": "connect",
+          "instructionText": "Connect Main's Next handle to the Call Func node's Prev handle.",
+          "why": "The program starts in main, so the call must be inside main to happen.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"]",
+          "connection": {
+            "fromNodeType": "main",
+            "fromHandle": "next",
+            "toNodeType": "function-call",
+            "toHandle": "prev"
+          },
+          "xpReward": 10
+        },
+        {
+          "stepId": "function_call_configure_1",
+          "stepType": "configure",
+          "nodeType": "function-call",
+          "instructionText": "Set the Call Func's Name to greet and leave Arguments empty: greet takes no inputs.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"varName\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"params\"]",
+          "fieldKey": "params",
+          "expectedValue": "^\\s*$",
+          "xpReward": 5,
+          "expectedFields": {
+            "varName": "^\\s*greet\\s*$",
+            "params": "^\\s*$"
+          }
+        },
+        {
+          "stepId": "function_call_drag_2",
+          "stepType": "drag",
+          "instructionText": "The point of a function is reuse. Drag a second Call Func node onto the canvas.",
+          "why": "You wrote greet's code once; every call runs it again, without copying the printf.",
+          "targetSelector": "[data-tutorial=\"palette-item-function-call\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "function_call_connect_2",
+          "stepType": "connect",
+          "instructionText": "Connect the first Call Func's Next handle (at the bottom) to the new Call Func's Prev handle.",
+          "why": "The second call runs after the first one finishes, so it goes right below it in main.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"]",
+          "connection": {
+            "fromNodeType": "function-call",
+            "fromHandle": "next",
+            "toNodeType": "function-call",
+            "toHandle": "prev"
+          },
+          "xpReward": 10
+        },
+        {
+          "stepId": "function_call_configure_2",
+          "stepType": "configure",
+          "nodeType": "function-call",
+          "instructionText": "Set the new Call Func's Name to greet too, with no Arguments.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"varName\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"params\"]",
+          "fieldKey": "params",
+          "expectedValue": "^\\s*$",
+          "xpReward": 5,
+          "expectedFields": {
+            "varName": "^\\s*greet\\s*$",
+            "params": "^\\s*$"
+          }
+        },
+        {
+          "stepId": "function_call_execute",
+          "stepType": "execute",
+          "instructionText": "Run it. main calls greet twice, and each call runs greet's printf, so you should see Hi from greet! two times.",
+          "targetSelector": "[data-tutorial=\"run-button\"]",
+          "expectedValue": "^Hi from greet!\\r?\\n?Hi from greet!\\s*$",
+          "expectedOutput": "Hi from greet!\nHi from greet!",
+          "xpReward": 20,
+          "hint": "Both Call Func nodes need the Name greet, and both must hang below Main."
+        }
+      ],
+      "displayName": "Define and Call Functions",
+      "learningObjectives": [
+        "Define a function with a name, a return type and a body",
+        "Call a function from main to make its code run",
+        "Reuse one function by calling it more than once",
+        "Tell defining a function apart from calling it"
+      ],
+      "commonMistakes": [
+        "Defining a function but never calling it: nothing happens.",
+        "Calling a name that doesn't match the definition exactly (Greet vs greet).",
+        "Putting the Call Func outside main (not connected below Main), so it never runs.",
+        "Giving arguments to a function that takes no parameters, or the wrong number of them."
+      ],
+      "theoryNote": "**Define once, call many times.** The definition is the recipe; each call is cooking it once.\n\n```c\nvoid greet() {            // definition: what greet does\n    printf(\"Hi from greet!\\n\");\n}\n\nint main() {\n    greet();               // call 1: runs greet's code\n    greet();               // call 2: runs it again\n    return 0;\n}\n```\n\nWhen main reaches greet();, C jumps into greet, runs its code, then comes back to the line after the call."
+    },
+    "function-call": {
+      "description": "Calling a function runs the code inside it. Write the function's name and give it arguments in the same order as its parameters, for example add(5, 3). The function must be defined somewhere in your program with a Define Func node (or come from an included library).",
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_functions_parameters.php",
+        "topic": "C Function Parameters"
+      },
+      "tutorialSteps": [],
+      "taughtIn": "function-def"
+    },
+    "return": {
+      "description": "return ends the current function and optionally hands a value back to whoever called it. In main, return 0; tells the operating system the program finished successfully. In your own functions, the returned value must match the function's return type; a void function uses return without a value, or none at all.",
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_functions_parameters.php",
+        "topic": "C Return Values"
+      },
+      "starterCode": "#include <stdio.h>\n\nint main() {\n    printf(\"before\\n\");\n    printf(\"after\\n\");\n}\n",
+      "tutorialSteps": [
+        {
+          "stepId": "return_drag",
+          "stepType": "drag",
+          "instructionText": "Drag a Return node from the I/O section onto the canvas.",
+          "why": "return ends a function straight away. In main, that ends the whole program.",
+          "targetSelector": "[data-tutorial=\"palette-item-return\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "return_connect",
+          "stepType": "connect",
+          "instructionText": "Put it between the two Printf nodes: connect the first Printf's Next handle to the Return's Prev handle, then the Return's Next handle to the second Printf.",
+          "why": "Putting it between the two printfs shows what return does: the first one runs, then main ends before the second.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"], .react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"next\"]",
+          "connection": {
+            "fromNodeType": "printf",
+            "fromHandle": "next",
+            "toNodeType": "return",
+            "toHandle": "prev"
+          },
+          "xpReward": 10,
+          "connections": [
+            {
+              "fromNodeType": "printf",
+              "fromHandle": "next",
+              "toNodeType": "return",
+              "toHandle": "prev"
+            },
+            {
+              "fromNodeType": "return",
+              "fromHandle": "next",
+              "toNodeType": "printf",
+              "toHandle": "prev"
+            }
+          ]
+        },
+        {
+          "stepId": "return_execute",
+          "stepType": "execute",
+          "instructionText": "Run it. return 0 ends main straight away, so you should see only before.",
+          "targetSelector": "[data-tutorial=\"run-button\"]",
+          "expectedValue": "^before\\r?\\n?$",
+          "expectedOutput": "before",
+          "xpReward": 20,
+          "hint": "Anything after a return in the same block never runs."
+        }
+      ]
+    },
+    "globals": {
+      "description": "Variables declared inside a function only exist inside that function. A global variable is declared outside every function, so all functions, including main, can use it. In SeeC, everything chained from the Global Scope node's Declarations handle is written at the top of the file, before any function.",
+      "summary": "A global variable is declared outside every function, so every function, including main, can use it.",
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_scope.php",
+        "topic": "C Scope"
+      },
+      "starterCode": "#include <stdio.h>\n\nint main() {\n    printf(\"Count is %d\\n\", count);\n}\n",
+      "tutorialSteps": [
+        {
+          "stepId": "globals_drag",
+          "stepType": "drag",
+          "instructionText": "This program prints count, which doesn't exist yet. Drag a Global Scope node from the Structure section onto the canvas.",
+          "why": "count has to be usable everywhere, including main. Global Scope is where variables that every function can share are declared.",
+          "targetSelector": "[data-tutorial=\"palette-item-globals\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "globals_drag_variable",
+          "stepType": "drag",
+          "instructionText": "Drag a Variable node from the Data section onto the canvas, next to the Global Scope node.",
+          "why": "Global Scope is only a place to put things. The variable itself is still a Variable node.",
+          "targetSelector": "[data-tutorial=\"palette-item-variable\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "globals_connect",
+          "stepType": "connect",
+          "instructionText": "Connect the Global Scope's Declarations handle (at the bottom) to the Variable's Prev handle. Variables there are global: every function can use them.",
+          "why": "Anything on the Declarations handle is written outside every function, at the top of the file. That's what makes count global.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"next\"]",
+          "connection": {
+            "fromNodeType": "globals",
+            "fromHandle": "next",
+            "toNodeType": "variable",
+            "toHandle": "prev"
+          },
+          "xpReward": 10
+        },
+        {
+          "stepId": "globals_configure",
+          "stepType": "configure",
+          "nodeType": "variable",
+          "instructionText": "In the Variable node, set Name to count and Value to 7.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"varName\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"]",
+          "fieldKey": "value",
+          "expectedValue": "^\\s*7\\s*$",
+          "xpReward": 5,
+          "expectedFields": {
+            "varName": "^\\s*count\\s*$",
+            "value": "^\\s*7\\s*$"
+          }
+        },
+        {
+          "stepId": "globals_execute",
+          "stepType": "execute",
+          "instructionText": "Run it. You should see Count is 7.",
+          "targetSelector": "[data-tutorial=\"run-button\"]",
+          "expectedValue": "Count is 7",
+          "expectedOutput": "Count is 7",
+          "xpReward": 20
+        }
+      ]
+    },
+    "malloc": {
+      "description": "malloc asks the computer for a block of memory while the program is running, which is useful when you don't know in advance how much you need. You say how many values and of what type; SeeC writes the size as count * sizeof(type). malloc returns a pointer: the address of the first value. You then use the block like an array, scores[0], scores[1] and so on. malloc comes from stdlib.h, and every block should be given back with free when you are done. malloc's result is a pointer, like the ones in the Pointer level.",
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_memory_allocate.php",
+        "topic": "C Allocate Memory",
+        "additionalUrls": [
+          "https://www.w3schools.com/c/c_memory_management.php"
+        ]
+      },
+      "commonMistakes": [
+        "Using the memory before malloc runs (the Malloc must come first).",
+        "Reading or writing past the end: with Count 3, only scores[0] to scores[2] exist.",
+        "Forgetting #include <stdlib.h>.",
+        "Never calling free, so the memory stays reserved (a leak)."
+      ],
+      "starterCode": "#include <stdio.h>\n#include <stdlib.h>\n\nint main() {\n    scores[0] = 90;\n    scores[1] = 75;\n    scores[2] = 82;\n    printf(\"Scores: %d %d %d\\n\", scores[0], scores[1], scores[2]);\n}\n",
+      "tutorialSteps": [
+        {
+          "stepId": "malloc_drag",
+          "stepType": "drag",
+          "instructionText": "This program stores three scores in scores[0], scores[1] and scores[2] and prints them, but scores has no memory yet. Drag a Malloc node from the Memory section onto the canvas.",
+          "why": "Every value needs a place in memory. malloc reserves a block of memory while the program runs and gives you its address, so scores can hold the three scores.",
+          "targetSelector": "[data-tutorial=\"palette-item-malloc\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "malloc_connect",
+          "stepType": "connect",
+          "instructionText": "Reserve the memory first: connect Main's Next handle to the Malloc's Prev handle, then the Malloc's Next handle to the first Array Access (scores[0] = 90).",
+          "why": "scores[0] = 90 writes into the memory, so the memory must exist before that line. Writing to memory you never reserved can crash the program.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"], .react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"next\"]",
+          "connection": {
+            "fromNodeType": "main",
+            "fromHandle": "next",
+            "toNodeType": "malloc",
+            "toHandle": "prev"
+          },
+          "connections": [
+            {
+              "fromNodeType": "main",
+              "fromHandle": "next",
+              "toNodeType": "malloc",
+              "toHandle": "prev"
+            },
+            {
+              "fromNodeType": "malloc",
+              "fromHandle": "next",
+              "toNodeType": "array-access",
+              "toHandle": "prev"
+            }
+          ],
+          "xpReward": 10
+        },
+        {
+          "stepId": "malloc_configure",
+          "stepType": "configure",
+          "nodeType": "malloc",
+          "instructionText": "Set Pointer to scores, Element Type to int and Count to 3: room for 3 ints.",
+          "why": "SeeC writes int *scores = malloc(3 * sizeof(int));. sizeof(int) is 4 bytes, so that's 3 x 4 = 12 bytes: three boxes side by side. scores holds the address of the first box; scores[0], scores[1] and scores[2] are the three boxes.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"varName\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"varType\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"size\"]",
+          "fieldKey": "size",
+          "expectedValue": "^\\s*3\\s*$",
+          "xpReward": 5,
+          "expectedFields": {
+            "varName": "^\\s*scores\\s*$",
+            "varType": "^\\s*int\\s*$",
+            "size": "^\\s*3\\s*$"
+          },
+          "hint": "malloc comes from stdlib.h, which this program already includes."
+        },
+        {
+          "stepId": "malloc_execute",
+          "stepType": "execute",
+          "instructionText": "Run it. The three Array Access nodes fill the boxes (90, 75, 82) and the Printf reads them back, so you should see Scores: 90 75 82.",
+          "targetSelector": "[data-tutorial=\"run-button\"]",
+          "expectedValue": "^Scores: 90 75 82\\s*$",
+          "expectedOutput": "Scores: 90 75 82",
+          "xpReward": 20
+        }
+      ],
+      "learningObjectives": [
+        "Reserve memory for several values with malloc",
+        "Work out a block's size as count x sizeof(type)",
+        "Store and read values in the block with scores[0], scores[1] ...",
+        "Explain what the pointer returned by malloc holds"
+      ],
+      "theoryNote": "**What malloc does in memory.** int *scores = malloc(3 * sizeof(int)); reserves 3 x 4 = 12 bytes and stores the address of the first byte in scores.\n\n|  | `scores[0]` | `scores[1]` | `scores[2]` |\n| --- | --- | --- | --- |\n| Value | 90 | 75 | 82 |\n| Bytes | 4 | 4 | 4 |\n\nscores[1] means: start at scores and move 1 box along. The block lives until free(scores)."
+    },
+    "realloc": {
+      "description": "realloc changes the size of a block you got from malloc, keeping the values already stored in it. Use it to grow or shrink a dynamic array. realloc may move the data to a new place in memory, so always use the pointer it returns from then on.",
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_memory_reallocate.php",
+        "topic": "C Reallocate Memory"
+      },
+      "starterCode": "#include <stdio.h>\n#include <stdlib.h>\n\nint main() {\n    int *scores = malloc((3) * sizeof(int));\n    scores[0] = 90;\n    scores[1] = 75;\n    scores[2] = 82;\n    printf(\"Scores: %d %d %d\\n\", scores[0], scores[1], scores[2]);\n    scores[3] = 68;\n    printf(\"Scores: %d %d %d %d\\n\", scores[0], scores[1], scores[2], scores[3]);\n    free(scores);\n}\n",
+      "tutorialSteps": [
+        {
+          "stepId": "realloc_drag",
+          "stepType": "drag",
+          "instructionText": "A fourth score arrives: scores[3] = 68. But scores only has room for 3 ints (scores[0] to scores[2]). Drag a Realloc node from the Memory section onto the canvas.",
+          "why": "Writing scores[3] would go past the end of the 12-byte block, into memory that isn't yours. realloc makes the block bigger and keeps the scores already in it.",
+          "targetSelector": "[data-tutorial=\"palette-item-realloc\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "realloc_connect",
+          "stepType": "connect",
+          "instructionText": "Grow it just before the new score: connect the first Printf's Next handle to the Realloc's Prev handle, then the Realloc's Next handle to the Array Access scores[3] = 68.",
+          "why": "The block must be big enough before scores[3] is written, so the Realloc goes right before that Assign.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"], .react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"next\"]",
+          "connection": {
+            "fromNodeType": "printf",
+            "fromHandle": "next",
+            "toNodeType": "realloc",
+            "toHandle": "prev"
+          },
+          "connections": [
+            {
+              "fromNodeType": "printf",
+              "fromHandle": "next",
+              "toNodeType": "realloc",
+              "toHandle": "prev"
+            },
+            {
+              "fromNodeType": "realloc",
+              "fromHandle": "next",
+              "toNodeType": "array-access",
+              "toHandle": "prev"
+            }
+          ],
+          "xpReward": 10
+        },
+        {
+          "stepId": "realloc_configure",
+          "stepType": "configure",
+          "nodeType": "realloc",
+          "instructionText": "Set Pointer to scores, Element Type to int and New Count to 4.",
+          "why": "SeeC writes scores = realloc(scores, 4 * sizeof(int));: the block grows from 12 to 16 bytes. 90, 75 and 82 are copied along; the new box scores[3] is empty until the Array Access fills it. realloc may move the block, so the new address is stored back in scores.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"varName\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"varType\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"size\"]",
+          "fieldKey": "size",
+          "expectedValue": "^\\s*4\\s*$",
+          "xpReward": 5,
+          "expectedFields": {
+            "varName": "^\\s*scores\\s*$",
+            "varType": "^\\s*int\\s*$",
+            "size": "^\\s*4\\s*$"
+          }
+        },
+        {
+          "stepId": "realloc_execute",
+          "stepType": "execute",
+          "instructionText": "Run it. First the 3 scores print, then the block grows, 68 goes in the new fourth box, and you should see Scores: 90 75 82 68.",
+          "targetSelector": "[data-tutorial=\"run-button\"]",
+          "expectedValue": "^Scores: 90 75 82\\r?\\nScores: 90 75 82 68\\s*$",
+          "expectedOutput": "Scores: 90 75 82\nScores: 90 75 82 68",
+          "xpReward": 20
+        }
+      ],
+      "theoryNote": "**Growing a block with realloc**\n\n|  | `scores[0]` | `scores[1]` | `scores[2]` | `scores[3]` |\n| --- | --- | --- | --- | --- |\n| After malloc(3) | 90 | 75 | 82 | (not yours) |\n| After realloc(4) | 90 | 75 | 82 | (new, empty) |\n| After scores[3] = 68 | 90 | 75 | 82 | 68 |\n\nrealloc keeps the old values. It may move the whole block to a new address, which is why the result is stored back in scores. One free(scores) at the end gives back all 16 bytes.",
+      "commonMistakes": [
+        "Writing past the end before growing the block (scores[3] with room for 3).",
+        "Ignoring realloc's result: the block may have moved.",
+        "Giving New Count as bytes instead of how many values.",
+        "Freeing the old pointer as well as the new one."
+      ]
+    },
+    "free": {
+      "description": "free gives memory from malloc or realloc back to the computer once you are finished with it. After calling free, the pointer no longer points to valid memory, so don't use it again. Freeing every block you allocate keeps your program from leaking memory.",
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_memory_deallocate.php",
+        "topic": "C Deallocate Memory"
+      },
+      "commonMistakes": [
+        "Freeing before the last use of the memory.",
+        "Freeing the same block twice.",
+        "Using the pointer after free.",
+        "Forgetting free, so the memory leaks."
+      ],
+      "starterCode": "#include <stdio.h>\n#include <stdlib.h>\n\nint main() {\n    int *scores = malloc((3) * sizeof(int));\n    scores[0] = 90;\n    scores[1] = 75;\n    scores[2] = 82;\n    printf(\"Scores: %d %d %d\\n\", scores[0], scores[1], scores[2]);\n}\n",
+      "tutorialSteps": [
+        {
+          "stepId": "free_drag",
+          "stepType": "drag",
+          "instructionText": "The program reserves 12 bytes for scores, fills them and prints them, but never gives the memory back. Drag a Free node from the Memory section onto the canvas.",
+          "why": "Memory from malloc stays reserved until you give it back. A program that keeps reserving without freeing uses more and more memory: a memory leak.",
+          "targetSelector": "[data-tutorial=\"palette-item-free\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "free_connect",
+          "stepType": "connect",
+          "instructionText": "Free it last: connect the Printf's Next handle to the Free node's Prev handle.",
+          "why": "The Printf still reads scores[0] to scores[2]. Freeing before that would make it read memory that is no longer yours, so free goes after the last use.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"]",
+          "connection": {
+            "fromNodeType": "printf",
+            "fromHandle": "next",
+            "toNodeType": "free",
+            "toHandle": "prev"
+          },
+          "xpReward": 10
+        },
+        {
+          "stepId": "free_configure",
+          "stepType": "configure",
+          "nodeType": "free",
+          "instructionText": "Set Pointer to scores: free(scores) gives back the block scores points to.",
+          "why": "free needs the same address malloc gave you. It returns all 12 bytes at once; you don't free each score separately.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"varName\"]",
+          "fieldKey": "varName",
+          "expectedValue": "^\\s*scores\\s*$",
+          "xpReward": 5
+        },
+        {
+          "stepId": "free_execute",
+          "stepType": "execute",
+          "instructionText": "Run it. The output is the same, Scores: 90 75 82, but now the 12 bytes are given back before the program ends.",
+          "targetSelector": "[data-tutorial=\"run-button\"]",
+          "expectedValue": "^Scores: 90 75 82\\s*$",
+          "expectedOutput": "Scores: 90 75 82",
+          "xpReward": 20
+        }
+      ],
+      "theoryNote": "**The life of a memory block**\n\n| Step | Code | The 12 bytes |\n| --- | --- | --- |\n| 1 | `malloc(3 * sizeof(int))` | reserved for scores |\n| 2 | scores[0] = 90; ... | hold 90, 75, 82 |\n| 3 | `printf(... scores[0] ...)` | read |\n| 4 | `free(scores);` | given back; don't use scores again |\n\nAfter free, scores still holds the old address, but the memory isn't yours any more: reading it is a bug."
+    },
+    "array-access": {
+      "description": "Array Access reads or writes one element of an array by its index. Writing, nums[1] = 99;, puts a new value in box 1. Reading, pick = nums[2];, copies the value in box 2 into a variable. The index counts from 0, so in an array of 3 the boxes are nums[0], nums[1] and nums[2]. In SeeC, the Action field picks the direction: arr[i] = value writes, value = arr[i] reads.",
+      "summary": "Array Access reads or writes one element of an array, by its index: nums[1] = 99; or pick = nums[2];.",
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_arrays.php",
+        "topic": "C Arrays"
+      },
+      "learningObjectives": [
+        "Change one element of an array with arr[i] = value",
+        "Read one element into a variable with value = arr[i]",
+        "Count indexes from 0",
+        "Tell writing an element apart from reading it"
+      ],
+      "commonMistakes": [
+        "Starting to count at 1: the first element is nums[0].",
+        "Using an index past the end: an array of 3 has no nums[3].",
+        "Swapping the sides: nums[1] = pick writes into the array, pick = nums[1] reads from it."
+      ],
+      "theoryNote": "**Writing and reading one box of an array**\n\nThink of `nums` as a row of 3 numbered boxes. The number in `[ ]` says which box, and counting starts at 0.\n\n| Box | `nums[0]` | `nums[1]` | `nums[2]` |\n| --- | --- | --- | --- |\n| Holds | 10 | 20 | 30 |\n\n**Writing: put a value into a box**\n\n```c\nnums[1] = 99;\n```\n\nThe array is on the left of `=`, so it changes. Box 1 held 20 and now holds 99:\n\n| Box | `nums[0]` | `nums[1]` | `nums[2]` |\n| --- | --- | --- | --- |\n| Holds | 10 | **99** | 30 |\n\n**Reading: copy a value out of a box**\n\n```c\npick = nums[2];\n```\n\nThe array is on the right of `=`, so it stays the same. `pick` gets a copy of box 2, which is 30.\n\n**Remember:** `=` copies from right to left. Array on the left: you write. Array on the right: you read.",
+      "starterCode": "#include <stdio.h>\n\nint main() {\n    int nums[3] = {10, 20, 30};\n    int pick = 0;\n    printf(\"%d %d %d\\n\", nums[0], nums[1], nums[2]);\n    printf(\"pick is %d\\n\", pick);\n}\n",
+      "tutorialSteps": [
+        {
+          "stepId": "array_access_drag",
+          "stepType": "drag",
+          "instructionText": "nums holds 10, 20 and 30. To change one of them, drag an Array Access node from the Data section onto the canvas.",
+          "why": "An Array Access node works with one element of an array, by its index. First you'll use it to write a new value into a box.",
+          "targetSelector": "[data-tutorial=\"palette-item-array-access\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "array_access_connect",
+          "stepType": "connect",
+          "instructionText": "Put it after the Variable pick: connect the Variable's Next handle to the Array Access node's Prev handle, then its Next handle to the first Printf.",
+          "why": "The new value must be stored before the Printf shows the array, so the Array Access goes just before it.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"], .react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"next\"]",
+          "connection": {
+            "fromNodeType": "variable",
+            "fromHandle": "next",
+            "toNodeType": "array-access",
+            "toHandle": "prev"
+          },
+          "xpReward": 10,
+          "connections": [
+            {
+              "fromNodeType": "variable",
+              "fromHandle": "next",
+              "toNodeType": "array-access",
+              "toHandle": "prev"
+            },
+            {
+              "fromNodeType": "array-access",
+              "fromHandle": "next",
+              "toNodeType": "printf",
+              "toHandle": "prev"
+            }
+          ]
+        },
+        {
+          "stepId": "array_access_configure_write",
+          "stepType": "configure",
+          "nodeType": "array-access",
+          "instructionText": "Set Action to arr[i] = value, Array to nums, Index to 1 and Value to 99: nums[1] = 99;",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"mode\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"varName\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"size\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"]",
+          "fieldKey": "value",
+          "expectedValue": "^\\s*99\\s*$",
+          "xpReward": 5,
+          "expectedFields": {
+            "mode": "^\\s*arr\\[i\\] = value\\s*$",
+            "varName": "^\\s*nums\\s*$",
+            "size": "^\\s*1\\s*$",
+            "value": "^\\s*99\\s*$"
+          },
+          "why": "Index 1 is the second box (counting starts at 0). Writing replaces its 20 with 99; the other boxes keep 10 and 30."
+        },
+        {
+          "stepId": "array_access_drag_read",
+          "stepType": "drag",
+          "instructionText": "Now read a value back: drag a second Array Access node onto the canvas.",
+          "why": "Reading copies one element into a variable, so the program can use it on its own. Here it fills pick.",
+          "targetSelector": "[data-tutorial=\"palette-item-array-access\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "array_access_connect_read",
+          "stepType": "connect",
+          "instructionText": "Put it between the two Printfs: connect the first Printf's Next handle to the new Array Access node's Prev handle, then its Next handle to the second Printf.",
+          "why": "pick must be filled before the second Printf shows it, and after the first one has shown the array.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"], .react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"next\"]",
+          "connection": {
+            "fromNodeType": "printf",
+            "fromHandle": "next",
+            "toNodeType": "array-access",
+            "toHandle": "prev"
+          },
+          "xpReward": 10,
+          "connections": [
+            {
+              "fromNodeType": "printf",
+              "fromHandle": "next",
+              "toNodeType": "array-access",
+              "toHandle": "prev"
+            },
+            {
+              "fromNodeType": "array-access",
+              "fromHandle": "next",
+              "toNodeType": "printf",
+              "toHandle": "prev"
+            }
+          ]
+        },
+        {
+          "stepId": "array_access_configure_read",
+          "stepType": "configure",
+          "nodeType": "array-access",
+          "instructionText": "Set the new node's Action to value = arr[i], Array to nums, Index to 2 and Value to pick: pick = nums[2];",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"mode\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"varName\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"size\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"]",
+          "fieldKey": "value",
+          "expectedValue": "^\\s*pick\\s*$",
+          "xpReward": 5,
+          "expectedFields": {
+            "mode": "^\\s*value = arr\\[i\\]\\s*$",
+            "varName": "^\\s*nums\\s*$",
+            "size": "^\\s*2\\s*$",
+            "value": "^\\s*pick\\s*$"
+          },
+          "why": "value = arr[i] copies right to left: box 2 of nums (30) goes into pick. nums itself doesn't change."
+        },
+        {
+          "stepId": "array_access_execute",
+          "stepType": "execute",
+          "instructionText": "Run it. Box 1 now holds 99, and pick got a copy of box 2, so you should see 10 99 30, then pick is 30.",
+          "targetSelector": "[data-tutorial=\"run-button\"]",
+          "expectedValue": "^10 99 30\\r?\\npick is 30\\s*$",
+          "expectedOutput": "10 99 30\npick is 30",
+          "xpReward": 20
+        }
+      ]
+    },
+    "struct": {
+      "displayName": "Structs",
+      "description": "A struct groups related values of different types under one name, such as a student's id and score. The struct definition, struct Student { int id; int score; };, describes the members; it doesn't make a variable. struct Student s = {1, 90}; then makes one, with id 1 and score 90. You use a member with a dot: s.score. In SeeC, the members are the Variable nodes on the Struct node's Body handle, and a Struct Var node declares a variable of that struct inside main.",
+      "summary": "A struct groups related values (members) under one name, like a student's id and score.",
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_structs.php",
+        "topic": "C Structures (structs)"
+      },
+      "learningObjectives": [
+        "Define a struct with several members",
+        "Declare a struct variable and give its members values",
+        "Read and change a member with the dot: s.score",
+        "Tell the struct definition apart from a struct variable"
+      ],
+      "commonMistakes": [
+        "Forgetting the semicolon after the struct's closing brace (SeeC adds it for you).",
+        "Using the struct's name as a variable: Student.score is wrong, s.score is right.",
+        "Giving the values in a different order than the members are listed.",
+        "Writing struct Student without the word struct when declaring the variable."
+      ],
+      "theoryNote": "**Definition vs variable**\n\n```c\nstruct Student {      // the definition: what every Student has\n    int id;\n    int score;\n};\n\nstruct Student s = {1, 90};   // a variable: one student\ns.score = 95;                  // change one member\n```\n\n| Member | s after the declaration | after s.score = 95 |\n| --- | --- | --- |\n| `s.id` | 1 | 1 |\n| `s.score` | 90 | 95 |\n\nThe values in { } go to the members in the order they are listed in the definition.",
+      "starterCode": "#include <stdio.h>\n\nint main() {\n    printf(\"Student %d scored %d\\n\", s.id, s.score);\n}\n",
+      "tutorialSteps": [
+        {
+          "stepId": "struct_drag",
+          "stepType": "drag",
+          "instructionText": "This Printf shows a student's id and score, s.id and s.score, but there is no student yet. Drag a Struct node from the Structure section onto the canvas.",
+          "why": "A struct describes a group of related values that belong together. A Struct node defines one; like a function, it is written above main.",
+          "targetSelector": "[data-tutorial=\"palette-item-struct\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "struct_configure_name",
+          "stepType": "configure",
+          "nodeType": "struct",
+          "instructionText": "Set the Struct's Name to Student.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"varName\"]",
+          "fieldKey": "varName",
+          "expectedValue": "^\\s*Student\\s*$",
+          "xpReward": 5,
+          "why": "This names the new type: struct Student. It describes what every student has; it doesn't make a student yet."
+        },
+        {
+          "stepId": "struct_drag_member_1",
+          "stepType": "drag",
+          "instructionText": "Drag a Variable node from the Data section onto the canvas. It will be the student's first member.",
+          "why": "Each member of a struct is declared like a variable, with a type and a name.",
+          "targetSelector": "[data-tutorial=\"palette-item-variable\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "struct_connect_member_1",
+          "stepType": "connect",
+          "instructionText": "Connect the Struct node's Body handle to the Variable's Prev handle.",
+          "why": "Members go inside the struct's braces, so they hang from its Body handle.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"]",
+          "connection": {
+            "fromNodeType": "struct",
+            "fromHandle": "body",
+            "toNodeType": "variable",
+            "toHandle": "prev"
+          },
+          "xpReward": 10
+        },
+        {
+          "stepId": "struct_configure_member_1",
+          "stepType": "configure",
+          "nodeType": "variable",
+          "instructionText": "Set the Variable's Type to int and Name to id, with no Value.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"varType\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"varName\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"]",
+          "fieldKey": "value",
+          "expectedValue": "^\\s*$",
+          "xpReward": 5,
+          "expectedFields": {
+            "varType": "^\\s*int\\s*$",
+            "varName": "^\\s*id\\s*$",
+            "value": "^\\s*$"
+          },
+          "why": "int id; says every Student has a whole number called id. Members don't get values here: each student gets its own."
+        },
+        {
+          "stepId": "struct_drag_member_2",
+          "stepType": "drag",
+          "instructionText": "Drag another Variable node onto the canvas for the second member.",
+          "why": "A struct can have as many members as you need. The second one holds the score.",
+          "targetSelector": "[data-tutorial=\"palette-item-variable\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "struct_connect_member_2",
+          "stepType": "connect",
+          "instructionText": "Connect the id Variable's Next handle to the new Variable's Prev handle.",
+          "why": "Members are listed one after another inside the struct.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"]",
+          "connection": {
+            "fromNodeType": "variable",
+            "fromHandle": "next",
+            "toNodeType": "variable",
+            "toHandle": "prev"
+          },
+          "xpReward": 10
+        },
+        {
+          "stepId": "struct_configure_member_2",
+          "stepType": "configure",
+          "nodeType": "variable",
+          "instructionText": "Set the new Variable's Type to int and Name to score, with no Value.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"varType\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"varName\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"]",
+          "fieldKey": "value",
+          "expectedValue": "^\\s*$",
+          "xpReward": 5,
+          "expectedFields": {
+            "varType": "^\\s*int\\s*$",
+            "varName": "^\\s*score\\s*$",
+            "value": "^\\s*$"
+          }
+        },
+        {
+          "stepId": "struct_drag_var",
+          "stepType": "drag",
+          "instructionText": "Now make an actual student: drag a Struct Var node from the Data section onto the canvas.",
+          "why": "The definition only describes a Student. A struct variable is one real student with its own id and score.",
+          "targetSelector": "[data-tutorial=\"palette-item-struct-var\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "struct_connect_var",
+          "stepType": "connect",
+          "instructionText": "Put it at the top of main: connect Main's Next handle to the Struct Var's Prev handle, then its Next handle to the Printf.",
+          "why": "s must exist before the Printf reads s.id and s.score.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"], .react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"next\"]",
+          "connection": {
+            "fromNodeType": "main",
+            "fromHandle": "next",
+            "toNodeType": "struct-var",
+            "toHandle": "prev"
+          },
+          "xpReward": 10,
+          "connections": [
+            {
+              "fromNodeType": "main",
+              "fromHandle": "next",
+              "toNodeType": "struct-var",
+              "toHandle": "prev"
+            },
+            {
+              "fromNodeType": "struct-var",
+              "fromHandle": "next",
+              "toNodeType": "printf",
+              "toHandle": "prev"
+            }
+          ]
+        },
+        {
+          "stepId": "struct_configure_var",
+          "stepType": "configure",
+          "nodeType": "struct-var",
+          "instructionText": "Set Struct to Student, Name to s and Values to 1, 90.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"structName\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"varName\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"]",
+          "fieldKey": "value",
+          "expectedValue": "^\\s*1\\s*,\\s*90\\s*$",
+          "xpReward": 5,
+          "expectedFields": {
+            "structName": "^\\s*Student\\s*$",
+            "varName": "^\\s*s\\s*$",
+            "value": "^\\s*1\\s*,\\s*90\\s*$"
+          },
+          "why": "struct Student s = {1, 90}; makes a student s. The values go to the members in order: s.id is 1, s.score is 90."
+        },
+        {
+          "stepId": "struct_drag_assign",
+          "stepType": "drag",
+          "instructionText": "The student retook the test. Drag an Assign node from the Data section onto the canvas to change the score.",
+          "why": "A member is used like a normal variable, with the dot: s.score = 95; changes only the score.",
+          "targetSelector": "[data-tutorial=\"palette-item-assignment\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "struct_connect_assign",
+          "stepType": "connect",
+          "instructionText": "Put it between the Struct Var and the Printf: connect the Struct Var's Next handle to the Assign's Prev handle, then the Assign's Next handle to the Printf.",
+          "why": "The score must change after s is created and before it's printed.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"], .react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"next\"]",
+          "connection": {
+            "fromNodeType": "struct-var",
+            "fromHandle": "next",
+            "toNodeType": "assignment",
+            "toHandle": "prev"
+          },
+          "xpReward": 10,
+          "connections": [
+            {
+              "fromNodeType": "struct-var",
+              "fromHandle": "next",
+              "toNodeType": "assignment",
+              "toHandle": "prev"
+            },
+            {
+              "fromNodeType": "assignment",
+              "fromHandle": "next",
+              "toNodeType": "printf",
+              "toHandle": "prev"
+            }
+          ]
+        },
+        {
+          "stepId": "struct_configure_assign",
+          "stepType": "configure",
+          "nodeType": "assignment",
+          "instructionText": "Set Variable to s.score and Value to 95.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"varName\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"]",
+          "fieldKey": "value",
+          "expectedValue": "^\\s*95\\s*$",
+          "xpReward": 5,
+          "expectedFields": {
+            "varName": "^\\s*s\\.score\\s*$",
+            "value": "^\\s*95\\s*$"
+          },
+          "why": "s.score means the score member of s. Only that member changes; s.id stays 1."
+        },
+        {
+          "stepId": "struct_execute",
+          "stepType": "execute",
+          "instructionText": "Run it. s.id is still 1 and s.score is now 95, so you should see Student 1 scored 95.",
+          "targetSelector": "[data-tutorial=\"run-button\"]",
+          "expectedValue": "^Student 1 scored 95\\s*$",
+          "expectedOutput": "Student 1 scored 95",
+          "xpReward": 20
+        }
+      ]
+    },
+    "struct-var": {
+      "taughtIn": "struct",
+      "tutorialSteps": [],
+      "description": "A Struct Var declares a variable of a struct type, such as struct Student s = {1, 90};. The values in braces go to the struct's members in the order they are defined. Use its members with a dot, like s.score.",
+      "summary": "A Struct Var declares a variable of a struct type, like struct Student s = {1, 90};.",
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_structs.php",
+        "topic": "C Structures (structs)"
+      },
+      "commonMistakes": [
+        "Leaving out the word struct.",
+        "Giving the values in a different order than the members."
+      ]
+    },
+    "array-input": {
+      "lessonOn": "scanf",
+      "displayName": "Array Input",
+      "description": "To fill an array with numbers the user types, put one scanf inside a for loop. The loop counter i is the index: on the first pass scanf(\"%d\", &nums[i]) stores a number in nums[0], on the next in nums[1], and so on. The & is needed because scanf must know where that box is in memory.",
+      "summary": "To fill an array from the keyboard, put scanf(\"%d\", &nums[i]) inside a for loop.",
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_arrays_loop.php",
+        "topic": "C Arrays - Loop Through an Array"
+      },
+      "learningObjectives": [
+        "Fill an array with numbers the user types",
+        "Use the loop counter as the array index",
+        "Explain the & in &nums[i]"
+      ],
+      "commonMistakes": [
+        "Leaving out the &: scanf needs &nums[i], not nums[i].",
+        "Writing i <= 3 for an array of 3: that also writes to nums[3], which doesn't exist.",
+        "Writing &nums without [i], which puts every number in the first box."
+      ],
+      "theoryNote": "**Filling an array from the keyboard**\n\nOne `scanf` reads one number. An array of 3 needs 3 numbers, so the `scanf` goes inside a loop that runs 3 times:\n\n```c\nint nums[3] = {0, 0, 0};\n\nfor (int i = 0; i < 3; i++) {\n    scanf(\"%d\", &nums[i]);\n}\n```\n\nIf you type `10 20 30`, this happens:\n\n| Pass | `i` | `scanf` stores into | `nums` afterwards |\n| --- | --- | --- | --- |\n| 1 | 0 | `nums[0]` | 10, 0, 0 |\n| 2 | 1 | `nums[1]` | 10, 20, 0 |\n| 3 | 2 | `nums[2]` | 10, 20, 30 |\n\n**Why `i < 3`?** The boxes are numbered 0, 1 and 2. With `i <= 3` the loop would also write to box 3, which doesn't exist.\n\n**Why `&`?** `nums[i]` is the number in the box. `&nums[i]` is where the box is, and that's what `scanf` needs to put a number in it.",
+      "starterCode": "#include <stdio.h>\n\nint main() {\n    int nums[3] = {0, 0, 0};\n    printf(\"You entered: %d %d %d\\n\", nums[0], nums[1], nums[2]);\n}\n",
+      "tutorialSteps": [
+        {
+          "stepId": "array_input_drag_for",
+          "stepType": "drag",
+          "instructionText": "nums has 3 boxes, all 0. You'll fill them with numbers typed by the user. Drag a For node from the Control section onto the canvas.",
+          "why": "One Scanf reads one number. To read 3 without writing 3 Scanfs, repeat one Scanf in a loop.",
+          "targetSelector": "[data-tutorial=\"palette-item-for\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "array_input_connect_for",
+          "stepType": "connect",
+          "instructionText": "Put the loop between the array and the output: connect the Array's Next handle to the For's Prev handle, then the For's Next handle to the Printf.",
+          "why": "The array must exist before the loop fills it, and it must be full before the Printf shows it.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"], .react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"next\"]",
+          "connection": {
+            "fromNodeType": "array",
+            "fromHandle": "next",
+            "toNodeType": "for",
+            "toHandle": "prev"
+          },
+          "xpReward": 10,
+          "connections": [
+            {
+              "fromNodeType": "array",
+              "fromHandle": "next",
+              "toNodeType": "for",
+              "toHandle": "prev"
+            },
+            {
+              "fromNodeType": "for",
+              "fromHandle": "next",
+              "toNodeType": "printf",
+              "toHandle": "prev"
+            }
+          ]
+        },
+        {
+          "stepId": "array_input_configure_for",
+          "stepType": "configure",
+          "nodeType": "for",
+          "instructionText": "Set Init to int i = 0, Condition to i < 3 and Increment to i++.",
+          "why": "i will be the box number. It goes 0, 1, 2: exactly the three boxes of nums. At 3 the loop stops, because there is no box 3.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"init\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"condition\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"increment\"]",
+          "fieldKey": "increment",
+          "expectedValue": "^\\s*(i\\s*\\+\\+|\\+\\+\\s*i|i\\s*\\+=\\s*1)\\s*$",
+          "expectedFields": {
+            "init": "^\\s*int\\s+i\\s*=\\s*0\\s*$",
+            "condition": "^\\s*i\\s*<\\s*3\\s*$",
+            "increment": "^\\s*(i\\s*\\+\\+|\\+\\+\\s*i|i\\s*\\+=\\s*1)\\s*$"
+          },
+          "xpReward": 5
+        },
+        {
+          "stepId": "array_input_drag_scanf",
+          "stepType": "drag",
+          "instructionText": "Drag a Scanf node from the I/O section onto the canvas.",
+          "why": "The loop repeats whatever is in its body. A Scanf there reads a new number on every pass.",
+          "targetSelector": "[data-tutorial=\"palette-item-scanf\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "array_input_connect_scanf",
+          "stepType": "connect",
+          "instructionText": "Connect the For's Body handle (on its right side) to the Scanf's Prev handle.",
+          "why": "On the Body handle the Scanf runs on every pass. On the Next handle it would run only once, after the loop.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"]",
+          "connection": {
+            "fromNodeType": "for",
+            "fromHandle": "body",
+            "toNodeType": "scanf",
+            "toHandle": "prev"
+          },
+          "xpReward": 10
+        },
+        {
+          "stepId": "array_input_configure_scanf",
+          "stepType": "configure",
+          "nodeType": "scanf",
+          "instructionText": "Keep Format String as \"%d\" and set Arguments to &nums[i].",
+          "why": "nums[i] is a different box on each pass: nums[0], then nums[1], then nums[2]. The & tells scanf where that box is, so it can store the number there.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"params\"]",
+          "fieldKey": "params",
+          "expectedValue": "^\\s*&\\s*nums\\s*\\[\\s*i\\s*\\]\\s*$",
+          "expectedFields": {
+            "value": "^\\s*\"%d\"\\s*$",
+            "params": "^\\s*&\\s*nums\\s*\\[\\s*i\\s*\\]\\s*$"
+          },
+          "xpReward": 5,
+          "hint": "Use the letter i in the brackets, not a number: &nums[0] would put every number in the first box."
+        },
+        {
+          "stepId": "array_input_execute",
+          "stepType": "execute",
+          "instructionText": "Press Run. When the terminal waits for input, type three numbers with spaces between them, for example 10 20 30, and press Enter. You should see You entered: 10 20 30. (With Run & check, type them in the Program input box first.)",
+          "targetSelector": "[data-tutorial=\"run-button\"]",
+          "expectedValue": "You entered: -?\\d+ -?\\d+ -?\\d+",
+          "expectedOutput": "You entered: 10 20 30   (with the numbers you typed)",
+          "hint": "If you see a 0 you didn't type, fewer than three numbers were entered.",
+          "xpReward": 20
+        }
+      ]
+    },
+    "array-2d": {
+      "lessonOn": "array",
+      "displayName": "2D Arrays",
+      "description": "A 2D array is a table with rows and columns. int grid[2][3]; makes 2 rows of 3 columns, so 6 boxes. You reach one box with two indexes, row first and then column: grid[1][2] is row 1, column 2. Both start at 0, so in a 2 by 3 grid the last box is grid[1][2]. When you create it, each row gets its own curly braces: {1, 2, 3}, {4, 5, 6}. In SeeC, fill in Columns on an Array node to make it 2D, and Column on an Array Access node to reach one of its boxes.",
+      "summary": "A 2D array is a table: grid[row][column] is one box, and both indexes start at 0.",
+      "w3schoolsReference": {
+        "url": "https://www.w3schools.com/c/c_arrays_multi.php",
+        "topic": "C Multidimensional Arrays"
+      },
+      "learningObjectives": [
+        "Create a 2D array with rows and columns",
+        "Reach one box with grid[row][column]",
+        "Change and read a box of a 2D array"
+      ],
+      "commonMistakes": [
+        "Swapping the indexes: it's grid[row][column], row first.",
+        "Counting from 1: the first row and the first column are both 0.",
+        "Writing grid[1, 2] instead of grid[1][2].",
+        "Forgetting the braces around each row of starting values."
+      ],
+      "theoryNote": "**A 2D array is a table**\n\n```c\nint grid[2][3] = {{1, 2, 3}, {4, 5, 6}};\n```\n\n`[2][3]` means 2 rows and 3 columns. Each inner `{ }` is one row:\n\n| | column 0 | column 1 | column 2 |\n| --- | --- | --- | --- |\n| **row 0** | 1 | 2 | 3 |\n| **row 1** | 4 | 5 | 6 |\n\n**Finding a box: row first, then column**\n\nTo find `grid[1][2]`, go to row 1, then across to column 2. It holds 6.\n\n| Code | Where | Value |\n| --- | --- | --- |\n| `grid[0][0]` | row 0, column 0 | 1 |\n| `grid[0][1]` | row 0, column 1 | 2 |\n| `grid[1][0]` | row 1, column 0 | 4 |\n| `grid[1][2]` | row 1, column 2 | 6 |\n\n**Changing and reading a box** works like a normal array, with one more index:\n\n```c\ngrid[1][2] = 60;      // write: row 1, column 2 now holds 60\npick = grid[0][1];    // read: pick gets 2\n```\n\n**Visiting every box** takes a loop inside a loop. The outer one picks the row, the inner one goes across its columns:\n\n```c\nfor (int row = 0; row < 2; row++) {\n    for (int col = 0; col < 3; col++) {\n        printf(\"%d \", grid[row][col]);\n    }\n    printf(\"\\n\");     // new line after each row\n}\n```\n\nTo fill the table from the keyboard instead, put `scanf(\"%d\", &grid[row][col]);` in the inner loop.",
+      "starterCode": "#include <stdio.h>\n\nint main() {\n    int pick = 0;\n    printf(\"pick is %d, last box is %d\\n\", pick, grid[1][2]);\n}\n",
+      "tutorialSteps": [
+        {
+          "stepId": "array_2d_drag",
+          "stepType": "drag",
+          "instructionText": "The Printf shows grid[1][2], but there is no grid yet. Drag an Array node from the Data section onto the canvas.",
+          "why": "A normal array is one row of boxes. With a number of columns as well, an Array has several rows, like a table or a game board.",
+          "targetSelector": "[data-tutorial=\"palette-item-array\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "array_2d_connect",
+          "stepType": "connect",
+          "instructionText": "Put it at the top: connect Main's Next handle to the Array's Prev handle, then its Next handle to the Variable.",
+          "why": "grid must exist before the rest of the program can use it.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"], .react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"next\"]",
+          "connection": {
+            "fromNodeType": "main",
+            "fromHandle": "next",
+            "toNodeType": "array",
+            "toHandle": "prev"
+          },
+          "xpReward": 10,
+          "connections": [
+            {
+              "fromNodeType": "main",
+              "fromHandle": "next",
+              "toNodeType": "array",
+              "toHandle": "prev"
+            },
+            {
+              "fromNodeType": "array",
+              "fromHandle": "next",
+              "toNodeType": "variable",
+              "toHandle": "prev"
+            }
+          ]
+        },
+        {
+          "stepId": "array_2d_configure",
+          "stepType": "configure",
+          "nodeType": "array",
+          "instructionText": "Set Type to int, Name to grid, Size to 2, Columns to 3 and Initial Values to {1, 2, 3}, {4, 5, 6}.",
+          "why": "For a 2D array, Size is the number of rows. So this is 2 rows of 3 boxes: row 0 holds 1, 2, 3 and row 1 holds 4, 5, 6. Each pair of braces is one row.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"varType\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"varName\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"size\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"cols\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"]",
+          "fieldKey": "value",
+          "expectedValue": "^\\s*\\{\\s*1\\s*,\\s*2\\s*,\\s*3\\s*\\}\\s*,\\s*\\{\\s*4\\s*,\\s*5\\s*,\\s*6\\s*\\}\\s*$",
+          "expectedFields": {
+            "varType": "^\\s*int\\s*$",
+            "varName": "^\\s*grid\\s*$",
+            "size": "^\\s*2\\s*$",
+            "cols": "^\\s*3\\s*$",
+            "value": "^\\s*\\{\\s*1\\s*,\\s*2\\s*,\\s*3\\s*\\}\\s*,\\s*\\{\\s*4\\s*,\\s*5\\s*,\\s*6\\s*\\}\\s*$"
+          },
+          "xpReward": 5,
+          "hint": "Don't add braces around the whole list: SeeC writes the outer pair for you."
+        },
+        {
+          "stepId": "array_2d_drag_write",
+          "stepType": "drag",
+          "instructionText": "grid[1][2] holds 6. To change it, drag an Array Access node from the Data section onto the canvas.",
+          "why": "A box in a table needs two numbers: which row and which column. Array Access has Index for the row and Column for the column.",
+          "targetSelector": "[data-tutorial=\"palette-item-array-access\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "array_2d_connect_write",
+          "stepType": "connect",
+          "instructionText": "Connect the Variable's Next handle to the Array Access node's Prev handle, then its Next handle to the Printf.",
+          "why": "The box must change before the Printf shows it.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"], .react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"next\"]",
+          "connection": {
+            "fromNodeType": "variable",
+            "fromHandle": "next",
+            "toNodeType": "array-access",
+            "toHandle": "prev"
+          },
+          "xpReward": 10,
+          "connections": [
+            {
+              "fromNodeType": "variable",
+              "fromHandle": "next",
+              "toNodeType": "array-access",
+              "toHandle": "prev"
+            },
+            {
+              "fromNodeType": "array-access",
+              "fromHandle": "next",
+              "toNodeType": "printf",
+              "toHandle": "prev"
+            }
+          ]
+        },
+        {
+          "stepId": "array_2d_configure_write",
+          "stepType": "configure",
+          "nodeType": "array-access",
+          "instructionText": "Set Action to arr[i] = value, Array to grid, Index to 1 (the row), Column to 2 and Value to 60.",
+          "why": "Row first, then column: grid[1][2] is row 1, column 2, the last box of the last row. Its 6 becomes 60.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"mode\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"varName\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"size\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"cols\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"]",
+          "fieldKey": "value",
+          "expectedValue": "^\\s*60\\s*$",
+          "expectedFields": {
+            "mode": "^\\s*arr\\[i\\] = value\\s*$",
+            "varName": "^\\s*grid\\s*$",
+            "size": "^\\s*1\\s*$",
+            "cols": "^\\s*2\\s*$",
+            "value": "^\\s*60\\s*$"
+          },
+          "xpReward": 5
+        },
+        {
+          "stepId": "array_2d_drag_read",
+          "stepType": "drag",
+          "instructionText": "Now read a box: drag a second Array Access node onto the canvas.",
+          "why": "Reading copies one box into a variable, here pick.",
+          "targetSelector": "[data-tutorial=\"palette-item-array-access\"]",
+          "xpReward": 10
+        },
+        {
+          "stepId": "array_2d_connect_read",
+          "stepType": "connect",
+          "instructionText": "Put it after the first one: connect the first Array Access node's Next handle to the new one's Prev handle, then its Next handle to the Printf.",
+          "why": "pick must be filled before the Printf shows it.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"prev\"], .react-flow__node[data-id=\"{{nodeId}}\"] .react-flow__handle[data-handleid=\"next\"]",
+          "connection": {
+            "fromNodeType": "array-access",
+            "fromHandle": "next",
+            "toNodeType": "array-access",
+            "toHandle": "prev"
+          },
+          "xpReward": 10,
+          "connections": [
+            {
+              "fromNodeType": "array-access",
+              "fromHandle": "next",
+              "toNodeType": "array-access",
+              "toHandle": "prev"
+            },
+            {
+              "fromNodeType": "array-access",
+              "fromHandle": "next",
+              "toNodeType": "printf",
+              "toHandle": "prev"
+            }
+          ]
+        },
+        {
+          "stepId": "array_2d_configure_read",
+          "stepType": "configure",
+          "nodeType": "array-access",
+          "instructionText": "Set the new node's Action to value = arr[i], Array to grid, Index to 0 (the row), Column to 1 and Value to pick.",
+          "why": "grid[0][1] is row 0, column 1. Counting starts at 0, so that's the first row and the second number in it: 2.",
+          "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"mode\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"varName\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"size\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"cols\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"]",
+          "fieldKey": "value",
+          "expectedValue": "^\\s*pick\\s*$",
+          "expectedFields": {
+            "mode": "^\\s*value = arr\\[i\\]\\s*$",
+            "varName": "^\\s*grid\\s*$",
+            "size": "^\\s*0\\s*$",
+            "cols": "^\\s*1\\s*$",
+            "value": "^\\s*pick\\s*$"
+          },
+          "xpReward": 5
+        },
+        {
+          "stepId": "array_2d_execute",
+          "stepType": "execute",
+          "instructionText": "Run it. You should see pick is 2, last box is 60.",
+          "targetSelector": "[data-tutorial=\"run-button\"]",
+          "expectedValue": "^pick is 2, last box is 60\\s*$",
+          "expectedOutput": "pick is 2, last box is 60",
+          "hint": "If pick isn't 2, check the second Array Access: Index is 0 (the row) and Column is 1.",
+          "xpReward": 20
+        }
+      ]
+    }
+  }
+}

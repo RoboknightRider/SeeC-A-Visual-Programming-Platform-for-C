@@ -1,0 +1,620 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://seec.local/schemas/nodeRegistrySchema.json",
+  "title": "SeeC Node Registry",
+  "description": "Every node in this registry is a SeeC canvas node AND a level in the gamified RAG tutorial. Adding a node entry that validates against this schema is all that is needed for it to become a playable level and an indexed knowledge-base document.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "nodes"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "$comment": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "Semantic version of the registry format. Bump the major version on breaking changes."
+    },
+    "nodes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/node"
+      }
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "snake_case identifier, safe for file names and ChromaDB ids."
+    },
+    "dataType": {
+      "description": "What may travel over a handle. 'flow' is SeeC's execution-order wire (prev/next/body); the rest are C value types for data pins.",
+      "enum": [
+        "flow",
+        "int",
+        "long",
+        "float",
+        "double",
+        "char",
+        "char*",
+        "void",
+        "bool",
+        "any"
+      ]
+    },
+    "node": {
+      "type": "object",
+      "required": [
+        "id",
+        "seecNodeType",
+        "displayName",
+        "category",
+        "levelIndex",
+        "description",
+        "handles",
+        "fields",
+        "cCodeTemplate",
+        "w3schoolsReference",
+        "tutorialSteps"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/identifier",
+          "description": "Stable unique id for the tutorial level and knowledge-base document, e.g. 'printf_node'."
+        },
+        "seecNodeType": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "Key of the matching entry in NODE_REGISTRY (src/components/Nodes.tsx), e.g. 'main', 'printf', 'for'."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "category": {
+          "type": "string",
+          "description": "Palette category. Known values come from NODE_CATEGORY_ORDER; new categories are allowed.",
+          "examples": [
+            "Structure",
+            "Data",
+            "Control",
+            "I/O",
+            "Memory"
+          ]
+        },
+        "levelIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Order of this level in the tutorial campaign. Must be unique across the registry (checked by registry_to_markdown.py)."
+        },
+        "difficulty": {
+          "enum": [
+            "beginner",
+            "intermediate",
+            "advanced"
+          ],
+          "default": "beginner"
+        },
+        "stage": {
+          "type": "string",
+          "description": "The learning stage the level list groups this level under (levelStages in node_tutorials.json), e.g. '3 · Making decisions'."
+        },
+        "prerequisites": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/identifier"
+          },
+          "uniqueItems": true,
+          "default": [],
+          "description": "Node ids whose levels should be completed first."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 20,
+          "description": "Beginner-friendly explanation of what the C concept does. Also used as the offline fallback theory text."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 10,
+          "description": "One sentence saying what the node is, shown on the guide card before a step about it. node_tutorials.json may set it; otherwise it is the description's first sentence."
+        },
+        "learningObjectives": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 5
+          },
+          "default": []
+        },
+        "color": {
+          "type": "string",
+          "description": "Palette colour from NODE_REGISTRY."
+        },
+        "layout": {
+          "enum": [
+            "vertical",
+            "horizontal"
+          ]
+        },
+        "syntax": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "C patterns the code parser recognises for this node (NodeRegistryItem.syntax)."
+        },
+        "tailSyntax": {
+          "type": "string",
+          "description": "Closing pattern, e.g. the while(...) of a do-while."
+        },
+        "autoGenerated": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "description",
+              "w3schoolsReference",
+              "tutorialSteps"
+            ]
+          },
+          "uniqueItems": true,
+          "description": "Which teaching content was generated because rag/node_tutorials.json has no entry for it."
+        },
+        "handles": {
+          "type": "object",
+          "required": [
+            "inputs",
+            "outputs"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "inputs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/handle"
+              }
+            },
+            "outputs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/handle"
+              }
+            }
+          }
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/field"
+          },
+          "description": "User-editable inputs on the node. 'key' must match the NodeData property the node writes to."
+        },
+        "cCodeTemplate": {
+          "$ref": "#/$defs/cCodeTemplate"
+        },
+        "w3schoolsReference": {
+          "$ref": "#/$defs/w3schoolsReference"
+        },
+        "tutorialSteps": {
+          "type": "array",
+          "minItems": 0,
+          "items": {
+            "$ref": "#/$defs/tutorialStep"
+          }
+        },
+        "starterCode": {
+          "type": "string",
+          "description": "C code the tutorial loads onto the canvas when this level starts (parsed into nodes). Empty = start from a blank canvas."
+        },
+        "commonMistakes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "theoryNote": {
+          "type": "string",
+          "description": "Markdown shown at the top of the level's Theory, before the W3Schools text: SeeC-specific explanations."
+        },
+        "taughtIn": {
+          "type": "string",
+          "description": "Set when the node is taught inside another level (its id), e.g. Case in the Switch level. Such a node has no level and no tutorial steps of its own."
+        },
+        "lesson": {
+          "type": "boolean",
+          "description": "True for a level that practises nodes already taught (Array Input: For + Scanf). seecNodeType is the node it is mainly about, which also has a level of its own."
+        },
+        "nodeLabel": {
+          "type": "string",
+          "description": "The node's own name in SeeC (e.g. Switch), when the level's displayName differs (e.g. Switch and Case)."
+        }
+      }
+    },
+    "handle": {
+      "type": "object",
+      "required": [
+        "id",
+        "label",
+        "dataType"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "React Flow handle id ('prev', 'next', 'body', ...). Rendered as data-handleid on the handle element."
+        },
+        "label": {
+          "type": "string"
+        },
+        "dataType": {
+          "$ref": "#/$defs/dataType"
+        },
+        "allowedTypes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/dataType"
+          },
+          "uniqueItems": true,
+          "description": "Types this handle accepts or emits. Defaults to [dataType]."
+        },
+        "position": {
+          "enum": [
+            "top",
+            "bottom",
+            "left",
+            "right"
+          ]
+        },
+        "maxConnections": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Omit for unlimited."
+        },
+        "allowedPeers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "If set, only these seecNodeType values may connect here (mirrors NodeRegistryItem.strictPrev)."
+        },
+        "description": {
+          "type": "string"
+        }
+      }
+    },
+    "field": {
+      "type": "object",
+      "required": [
+        "key",
+        "label",
+        "inputType"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9]*$"
+        },
+        "label": {
+          "type": "string"
+        },
+        "inputType": {
+          "enum": [
+            "text",
+            "number",
+            "dropdown",
+            "type-selector",
+            "header-selector",
+            "checkbox"
+          ],
+          "description": "'type-selector' is SeeC's C type dropdown (int, float, char, double, void, long). 'header-selector' lists standard headers (options) and also accepts any other header name."
+        },
+        "defaultValue": {
+          "type": [
+            "string",
+            "number",
+            "boolean"
+          ]
+        },
+        "fallbackWhenEmpty": {
+          "type": "string",
+          "description": "What the generated code uses if the learner leaves this field empty."
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "description": "Required when inputType is 'dropdown'."
+        },
+        "required": {
+          "type": "boolean",
+          "default": false
+        },
+        "validationPattern": {
+          "type": "string",
+          "description": "Regex the value must match (used by the tutorial to check 'configure' steps)."
+        },
+        "helpText": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "inputType": {
+                "const": "dropdown"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "options"
+            ]
+          }
+        }
+      ]
+    },
+    "cCodeTemplate": {
+      "type": "object",
+      "required": [
+        "template"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "template": {
+          "type": "string",
+          "description": "C code with {{fieldKey}} placeholders, plus {{body}} for nested code and {{indent}} for indentation."
+        },
+        "variants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "when",
+              "template"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "when": {
+                "type": "string",
+                "description": "Human-readable condition, e.g. 'params is empty'."
+              },
+              "template": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "requiredHeaders": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_./]+\\.h$"
+          },
+          "default": []
+        },
+        "exampleOutput": {
+          "type": "string",
+          "description": "The template rendered with the field defaults."
+        },
+        "completeProgram": {
+          "type": "string",
+          "description": "A small program showing the node in context. Curated programs compile; generated ones are exactly what SeeC's code generator emits for a minimal graph and may reference undeclared variables."
+        }
+      }
+    },
+    "w3schoolsReference": {
+      "type": "object",
+      "required": [
+        "url",
+        "topic"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://www\\.w3schools\\.com/c/[a-z0-9_]+\\.php$"
+        },
+        "topic": {
+          "type": "string"
+        },
+        "contentSelector": {
+          "type": "string",
+          "default": "#main",
+          "description": "CSS selector for the article body on the page."
+        },
+        "additionalUrls": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^https://www\\.w3schools\\.com/c/[a-z0-9_]+\\.php$"
+          },
+          "default": []
+        }
+      }
+    },
+    "tutorialStep": {
+      "type": "object",
+      "required": [
+        "stepType",
+        "instructionText",
+        "targetSelector"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "stepId": {
+          "type": "string"
+        },
+        "stepType": {
+          "enum": [
+            "drag",
+            "configure",
+            "connect",
+            "execute"
+          ]
+        },
+        "instructionText": {
+          "type": "string",
+          "minLength": 5
+        },
+        "why": {
+          "type": "string",
+          "minLength": 5,
+          "description": "drag and connect: why this node or connection is needed, shown to the learner above the instruction."
+        },
+        "targetSelector": {
+          "type": "string",
+          "description": "CSS selector of the UI element to highlight. {{nodeId}} is replaced at runtime with the id of the node the learner placed."
+        },
+        "hint": {
+          "type": "string"
+        },
+        "nodeType": {
+          "type": "string",
+          "description": "configure: the node type whose fields the step edits ({{nodeId}} resolves to a node of this type). Needed because types share field keys (Switch and Case both store their value in `condition`)."
+        },
+        "fieldKey": {
+          "type": "string",
+          "description": "configure: the field being edited."
+        },
+        "expectedValue": {
+          "type": "string",
+          "description": "configure: regex the field value must match. execute: regex the program's stdout must match."
+        },
+        "expectedOutput": {
+          "type": "string",
+          "description": "execute: the output shown to the learner as 'Expected output' (expectedValue is the regex that checks it)."
+        },
+        "expectedFields": {
+          "type": "object",
+          "description": "configure: several fields of the same node to check at once, as {fieldKey: regex}. All must match. Takes precedence over fieldKey/expectedValue.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "connection": {
+          "type": "object",
+          "description": "connect: the edge the learner must draw.",
+          "required": [
+            "fromNodeType",
+            "fromHandle",
+            "toNodeType",
+            "toHandle"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "fromNodeType": {
+              "type": "string"
+            },
+            "fromHandle": {
+              "type": "string"
+            },
+            "toNodeType": {
+              "type": "string"
+            },
+            "toHandle": {
+              "type": "string"
+            }
+          }
+        },
+        "connections": {
+          "type": "array",
+          "description": "connect: every edge the step needs (all must exist), including `connection`. For steps that ask for a chain, e.g. Main -> Variable -> Printf.",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "fromNodeType",
+              "fromHandle",
+              "toNodeType",
+              "toHandle"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "fromNodeType": {
+                "type": "string"
+              },
+              "fromHandle": {
+                "type": "string"
+              },
+              "toNodeType": {
+                "type": "string"
+              },
+              "toHandle": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "xpReward": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 10
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "stepType": {
+                "const": "configure"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "fieldKey",
+              "nodeType"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "stepType": {
+                "const": "drag"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "why"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "stepType": {
+                "const": "connect"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "connection",
+              "why"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

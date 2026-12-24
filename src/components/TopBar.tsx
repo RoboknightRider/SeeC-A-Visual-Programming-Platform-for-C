@@ -1,47 +1,36 @@
 import React from 'react';
-import { Bug, Code, Copy, Cpu, Download, MessageSquare, Play, Settings, SkipForward, Square } from 'lucide-react';
+import { Bug, Code, Copy, Cpu, Download, GraduationCap, MessageSquare, Play, Settings, SkipForward, Square } from 'lucide-react';
+import type { RunState } from '../hooks/useProgramRunner';
 import { cn } from '../lib/utils';
+import type { StepMode } from '../shared/protocol';
 
 const toolbarButtonClass = 'flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap';
 const toolbarActionClass = 'flex items-center gap-2 px-4 py-1.5 rounded-lg font-bold text-xs transition-all whitespace-nowrap';
 
-export const TopBar = React.memo(({
-  downloadAsCFile,
-  handleRun,
-  handleStopRun,
-  handleDebug,
-  handleStepInto,
-  handleStepOver,
-  handleStepOut,
-  handleStopDebug,
-  isRunning,
-  isDebugStyleMode,
-  isCurrentlyDebugging,
-  currentDebugLine,
-  saveProject,
-  loadProject,
-  showChat,
-  setShowChat,
-  onOpenSettings
-}: {
-  downloadAsCFile: () => void;
-  handleRun: () => void;
-  handleStopRun: () => void;
-  handleDebug: () => void;
-  handleStepInto: () => void;
-  handleStepOver: () => void;
-  handleStepOut: () => void;
-  handleStopDebug: () => void;
-  isRunning: boolean;
-  isDebugStyleMode: boolean;
-  isCurrentlyDebugging: boolean;
-  currentDebugLine: number | null;
-  saveProject: () => void;
-  loadProject: () => void;
+interface TopBarProps {
+  runState: RunState;
+  debugLine: number | null;
+  onRun: () => void;
+  onDebug: () => void;
+  /** Stops the program or the debugger. */
+  onStop: () => void;
+  onStep: (mode: StepMode) => void;
+  onExportC: () => void;
+  onSaveProject: () => void;
+  onLoadProject: () => void;
   showChat: boolean;
   setShowChat: (show: boolean) => void;
   onOpenSettings: () => void;
-}) => (
+  onOpenTutorials: () => void;
+}
+
+export const TopBar = React.memo(({
+  runState, debugLine, onRun, onDebug, onStop, onStep, onExportC, onSaveProject, onLoadProject,
+  showChat, setShowChat, onOpenSettings, onOpenTutorials,
+}: TopBarProps) => {
+  // The debugger's buttons need the room: on a narrow window the file buttons show only their icon.
+  const fileLabelClass = cn(runState === 'debugging' && 'hidden xl:inline');
+  return (
   <header className="h-14 border-b border-zinc-800 bg-zinc-900/80 backdrop-blur-md px-4 sm:px-6 shrink-0 z-50 overflow-x-auto overflow-y-hidden">
     <div className="flex min-w-max items-center justify-between gap-3 h-full">
       <div className="flex items-center gap-3 min-w-0">
@@ -51,18 +40,18 @@ export const TopBar = React.memo(({
         </div>
         <div className="hidden h-6 w-px bg-zinc-800 sm:block" />
         <nav className="flex items-center gap-1">
-          <button type="button" onClick={saveProject} className={cn(toolbarButtonClass, "hover:bg-zinc-800 text-zinc-400 hover:text-white")}>
+          <button type="button" onClick={onSaveProject} title="Save Project" aria-label="Save Project" className={cn(toolbarButtonClass, "hover:bg-zinc-800 text-zinc-400 hover:text-white")}>
             <Download size={14} />
-            Save Project
+            <span className={fileLabelClass}>Save Project</span>
           </button>
-          <button type="button" onClick={loadProject} className={cn(toolbarButtonClass, "hover:bg-zinc-800 text-zinc-400 hover:text-white")}>
+          <button type="button" onClick={onLoadProject} title="Load Project" aria-label="Load Project" className={cn(toolbarButtonClass, "hover:bg-zinc-800 text-zinc-400 hover:text-white")}>
             <Copy size={14} className="rotate-180" />
-            Load Project
+            <span className={fileLabelClass}>Load Project</span>
           </button>
           <div className="hidden h-4 w-px bg-zinc-800 mx-1 sm:block" />
-          <button type="button" onClick={downloadAsCFile} className={cn(toolbarButtonClass, "hover:bg-zinc-800 text-zinc-400 hover:text-white")}>
+          <button type="button" onClick={onExportC} title="Export C" aria-label="Export C" className={cn(toolbarButtonClass, "hover:bg-zinc-800 text-zinc-400 hover:text-white")}>
             <Code size={14} />
-            Export C
+            <span className={fileLabelClass}>Export C</span>
           </button>
         </nav>
       </div>
@@ -82,16 +71,17 @@ export const TopBar = React.memo(({
           Chat
         </button>
 
-        {isCurrentlyDebugging ? (
+        {runState === 'debugging' ? (
           <div className="flex items-center gap-2 bg-zinc-950 px-2 py-1 rounded-lg border border-amber-500/30 animate-fade-in whitespace-nowrap">
             <div className="flex items-center gap-1 text-[10px] uppercase font-mono text-amber-500 font-bold px-1.5 bg-amber-500/10 border border-amber-500/20 rounded mr-1">
-              Line {currentDebugLine}
+              {debugLine === null ? 'Starting' : `Line ${debugLine}`}
             </div>
 
             <button
               type="button"
-              onClick={handleStepInto}
-              className="flex items-center gap-1.5 px-3 py-1 rounded bg-amber-700 hover:bg-amber-600 text-white text-xs font-bold transition-all"
+              onClick={() => onStep('INTO')}
+              disabled={debugLine === null}
+              className="flex items-center gap-1.5 px-3 py-1 rounded bg-amber-700 hover:bg-amber-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold transition-all"
               title="Step Into Function Calls (-exec-step)"
             >
               <SkipForward size={12} fill="currentColor" className="rotate-90" />
@@ -100,8 +90,9 @@ export const TopBar = React.memo(({
 
             <button
               type="button"
-              onClick={handleStepOver}
-              className="flex items-center gap-1.5 px-3 py-1 rounded bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition-all"
+              onClick={() => onStep('OVER')}
+              disabled={debugLine === null}
+              className="flex items-center gap-1.5 px-3 py-1 rounded bg-amber-600 hover:bg-amber-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold transition-all"
               title="Execute Next Line (-exec-next)"
             >
               <SkipForward size={12} fill="currentColor" />
@@ -110,8 +101,9 @@ export const TopBar = React.memo(({
 
             <button
               type="button"
-              onClick={handleStepOut}
-              className="flex items-center gap-1.5 px-3 py-1 rounded bg-amber-800 hover:bg-amber-700 text-white text-xs font-bold transition-all"
+              onClick={() => onStep('OUT')}
+              disabled={debugLine === null}
+              className="flex items-center gap-1.5 px-3 py-1 rounded bg-amber-800 hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold transition-all"
               title="Run Until Current Function Returns (-exec-finish)"
             >
               <SkipForward size={12} fill="currentColor" className="-rotate-90" />
@@ -120,7 +112,7 @@ export const TopBar = React.memo(({
 
             <button
               type="button"
-              onClick={handleStopDebug}
+              onClick={onStop}
               className="flex items-center gap-1.5 px-3 py-1 rounded bg-zinc-800 hover:bg-red-950 hover:text-red-400 text-zinc-400 border border-zinc-700 hover:border-red-950 text-xs font-bold transition-all"
               title="Terminate GDB Debugger Instance"
             >
@@ -132,33 +124,31 @@ export const TopBar = React.memo(({
           <>
             <button
               type="button"
-              onClick={handleDebug}
-              disabled={isRunning && !isDebugStyleMode}
+              onClick={onDebug}
+              disabled={runState === 'running'}
               className={cn(
                 toolbarActionClass,
-                isRunning && !isDebugStyleMode
+                runState === 'running'
                   ? "bg-zinc-800 text-zinc-500 cursor-not-allowed"
                   : "bg-amber-600 hover:bg-amber-500 text-white"
               )}
             >
-              <Bug size={14} className={cn(isDebugStyleMode && "animate-pulse")} />
+              <Bug size={14} />
               Debug Mode
             </button>
 
             <button
               type="button"
-              onClick={isRunning && !isDebugStyleMode ? handleStopRun : handleRun}
-              disabled={isDebugStyleMode}
+              data-tutorial="run-button"
+              onClick={runState === 'running' ? onStop : onRun}
               className={cn(
                 toolbarActionClass,
-                isDebugStyleMode
-                  ? "bg-zinc-800 text-zinc-500 cursor-not-allowed"
-                  : isRunning
-                    ? "bg-red-600 hover:bg-red-500 text-white"
-                    : "bg-emerald-600 hover:bg-emerald-500 text-white"
+                runState === 'running'
+                  ? "bg-red-600 hover:bg-red-500 text-white"
+                  : "bg-emerald-600 hover:bg-emerald-500 text-white"
               )}
             >
-              {isRunning && !isDebugStyleMode ? (
+              {runState === 'running' ? (
                 <>
                   <Square size={14} fill="currentColor" />
                   Stop
@@ -174,10 +164,15 @@ export const TopBar = React.memo(({
         )}
 
         <div className="hidden h-6 w-px bg-zinc-800 mx-1 sm:block" />
+        <button type="button" onClick={onOpenTutorials} data-tutorial="levels-button" title="Tutorial levels" className={cn(toolbarButtonClass, "hover:bg-zinc-800 text-zinc-400 hover:text-white shrink-0")}>
+          <GraduationCap size={14} />
+          Levels
+        </button>
         <button type="button" onClick={onOpenSettings} title="Settings" aria-label="Open settings" className="p-2 hover:bg-zinc-800 rounded-lg text-zinc-400 hover:text-white transition-all shrink-0">
           <Settings size={18} />
         </button>
       </div>
     </div>
   </header>
-));
+  );
+});

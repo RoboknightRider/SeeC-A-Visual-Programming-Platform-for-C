@@ -11,32 +11,15 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'mask-icon.svg'],
+        includeAssets: ['icon.svg'],
         manifest: {
-          name: 'C Logic Flow',
-          short_name: 'CLogic',
+          name: 'SeeC',
+          short_name: 'SeeC',
           description: 'Visual Logic Flow to C Code Generator',
           theme_color: '#09090b',
           background_color: '#09090b',
           display: 'standalone',
-          icons: [
-            {
-              src: 'https://picsum.photos/seed/logic/192/192',
-              sizes: '192x192',
-              type: 'image/png'
-            },
-            {
-              src: 'https://picsum.photos/seed/logic/512/512',
-              sizes: '512x512',
-              type: 'image/png'
-            },
-            {
-              src: 'https://picsum.photos/seed/logic/512/512',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'any maskable'
-            }
-          ]
+          icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }]
         }
       })
     ],
@@ -46,11 +29,11 @@ export default defineConfig(() => {
       },
     },
     server: {
-      // HMR is disabled in AI Studio via DISABLE_HMR env var.
-      // Do not modifyâfile watching is disabled to prevent flickering during agent edits.
+      // DISABLE_HMR=true turns live reload off.
       hmr: process.env.DISABLE_HMR !== 'true',
       watch: {
-        ignored: ['**/C_Source/**', '**/C_Build/**', '**/node_modules/**']
+        // Thousands of files the app never imports (compiler, Python, models): watching them slows the start.
+        ignored: ['**/SessionFiles/**', '**/node_modules/**', '**/.venv/**', '**/gcc/**', '**/bin/**', '**/models/**', '**/dist/**', '**/eval/**', '**/thesis/**', '**/rag/knowledge_base/**']
       }
     },
   };

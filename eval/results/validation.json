@@ -1,0 +1,76 @@
+{
+  "generatedAt": "2026-12-22T19:13:40.049Z",
+  "levels": 30,
+  "A": {
+    "steps": 186,
+    "falseAlarms": 0,
+    "falseAlarmRate": 0,
+    "correctStepsAccepted": 156,
+    "correctStepsChecked": 156,
+    "details": [],
+    "notSimulated": []
+  },
+  "B": {
+    "delete node": {
+      "cases": 950,
+      "detected": 950,
+      "recall": 1
+    },
+    "delete connection": {
+      "cases": 545,
+      "detected": 491,
+      "recall": 0.9009174311926605
+    },
+    "change value": {
+      "cases": 370,
+      "detected": 316,
+      "recall": 0.8540540540540541
+    }
+  },
+  "C": {
+    "levelsCompared": 30,
+    "excluded": [],
+    "algorithm1": {
+      "tp": 380,
+      "fp": 0,
+      "fn": 12,
+      "tn": 30,
+      "precision": 1,
+      "recall": 0.9693877551020408,
+      "f1": 0.9844559585492229,
+      "accuracy": 0.9715639810426541,
+      "fpr": 0
+    },
+    "outputOnly": {
+      "tp": 317,
+      "fp": 0,
+      "fn": 75,
+      "tn": 30,
+      "precision": 1,
+      "recall": 0.8086734693877551,
+      "f1": 0.8942172073342736,
+      "accuracy": 0.8222748815165877,
+      "fpr": 0
+    },
+    "caughtBeforeCompile": 0.9693877551020408,
+    "missedByBoth": 8,
+    "byKind": {
+      "delete node": {
+        "cases": 181,
+        "algorithm1Recall": 1,
+        "outputOnlyRecall": 0.7513812154696132
+      },
+      "delete connection": {
+        "cases": 115,
+        "algorithm1Recall": 0.9478260869565217,
+        "outputOnlyRecall": 0.8869565217391304
+      },
+      "change value": {
+        "cases": 96,
+        "algorithm1Recall": 0.9375,
+        "outputOnlyRecall": 0.8229166666666666
+      }
+    },
+    "compiles": 422
+  }
+}

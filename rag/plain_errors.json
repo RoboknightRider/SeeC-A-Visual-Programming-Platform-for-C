@@ -1,0 +1,77 @@
+{
+  "$comment": "GCC messages a beginner can't read, in plain words. Used by rag/compiler.py and the browser (src/services/tutorApi.ts). 'pattern' is a regex matched against one GCC message; in 'explanation', {0}, {1}... are its groups, {line} is the line number and }} is a literal }.",
+  "rules": [
+    {
+      "pattern": "expected (?:',' or )?';' before",
+      "explanation": "A semicolon (;) is missing near line {line}: check the end of that line and the line above it."
+    },
+    {
+      "pattern": "'(\\w+)' undeclared",
+      "explanation": "'{0}' is used on line {line} but never declared. Add a Variable node for it before it's used."
+    },
+    {
+      "pattern": "implicit declaration of function '(printf|scanf|puts|getchar|putchar)'",
+      "explanation": "{0} isn't known. Add an Include node for stdio.h."
+    },
+    {
+      "pattern": "implicit declaration of function '(malloc|calloc|realloc|free)'",
+      "explanation": "{0} isn't known. Add an Include node for stdlib.h."
+    },
+    {
+      "pattern": "implicit declaration of function '(\\w+)'",
+      "explanation": "The function '{0}' (line {line}) isn't defined. Check its name, or add a Define Func node for it."
+    },
+    {
+      "pattern": "missing terminating \" character",
+      "explanation": "A text value on line {line} is missing its closing double quote (\")."
+    },
+    {
+      "pattern": "expected expression before '(.+?)'",
+      "explanation": "Something is missing before '{0}' on line {line}, often an empty field on a node."
+    },
+    {
+      "pattern": "expected declaration or statement at end of input",
+      "explanation": "A block isn't closed: a closing brace (}}) is missing."
+    },
+    {
+      "pattern": "redefinition of '(\\w+)'|redeclaration of '(\\w+)'",
+      "explanation": "'{0}' is declared twice. Remove one of the Variable nodes or rename it."
+    },
+    {
+      "pattern": "conflicting types for '(\\w+)'",
+      "explanation": "'{0}' is declared twice with different types."
+    },
+    {
+      "pattern": "lvalue required as left operand of assignment",
+      "explanation": "Line {line} assigns to something that can't hold a value. Use '==' to compare instead of '='."
+    },
+    {
+      "pattern": "format '%(\\w+)' expects argument of type '([^']+)'",
+      "explanation": "On line {line}, %{0} expects a {1}: the value passed doesn't match. Check the placeholder."
+    },
+    {
+      "pattern": "too few arguments to function '(\\w+)'",
+      "explanation": "'{0}' is called with too few arguments on line {line}."
+    },
+    {
+      "pattern": "too many arguments to function '(\\w+)'",
+      "explanation": "'{0}' is called with too many arguments on line {line}."
+    },
+    {
+      "pattern": "break statement not within loop or switch",
+      "explanation": "A Break node on line {line} is outside any loop or switch."
+    },
+    {
+      "pattern": "continue statement not within a loop",
+      "explanation": "A Continue node on line {line} is outside any loop."
+    },
+    {
+      "pattern": "undefined reference to `?(?:WinMain|main)\\b",
+      "explanation": "There's no main function. Add a Main node and connect your program to it."
+    },
+    {
+      "pattern": "undefined reference to `?(\\w+)'?",
+      "explanation": "The function '{0}' is called but never defined."
+    }
+  ]
+}

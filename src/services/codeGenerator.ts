@@ -1,8 +1,43 @@
 import { Edge, Node } from '@xyflow/react';
 import { NODE_REGISTRY } from '../components/Nodes';
+import { codeOnly } from './cText';
 
 // Field values are whatever the user typed into the node.
 const readField = (node: Node, key: string): string => (node.data as any)[key] || '';
+
+/** Which header declares each library function a SeeC program can call (by node or typed in a field). */
+const LIBRARY_HEADERS: Record<string, string[]> = {
+  'stdio.h': ['printf', 'scanf', 'fgets', 'puts', 'putchar', 'getchar', 'sprintf', 'snprintf', 'fprintf'],
+  'stdlib.h': ['malloc', 'calloc', 'realloc', 'free', 'rand', 'srand', 'exit', 'abs', 'atoi', 'atof'],
+  'string.h': ['strlen', 'strcpy', 'strncpy', 'strcat', 'strncat', 'strcmp', 'strncmp', 'strchr', 'strstr', 'strcspn', 'memset', 'memcpy'],
+  'math.h': ['sqrt', 'pow', 'ceil', 'floor', 'fabs', 'round', 'sin', 'cos', 'tan', 'log', 'log10', 'exp'],
+  'time.h': ['time', 'clock'],
+  'ctype.h': ['toupper', 'tolower', 'isdigit', 'isalpha', 'isspace', 'isupper', 'islower'],
+};
+
+/** Marks an #include the generator wrote itself; the parser skips these lines (no Include node). */
+export const AUTO_INCLUDE_NOTE = 'added by SeeC';
+
+const NO_MAIN_NOTE = "// Add a 'Main' node";
+/** Whether generated code can be compiled: there is some, and it has a main. */
+export const isRunnable = (code: string) => Boolean(code.trim()) && !code.includes(NO_MAIN_NOTE);
+
+/**
+ * The #include lines the program needs but doesn't have: `#include <math.h> // added by SeeC for sqrt`.
+ * The program's own functions
+ * (a Define Func called `pow`) don't count.
+ */
+function autoIncludes(code: string, ownFunctions: Set<string>): string {
+  const included = new Set([...code.matchAll(/#\s*include\s*<([^>]+)>/g)].map(m => m[1].trim()));
+  const bare = codeOnly(code);
+  let lines = '';
+  for (const [header, functions] of Object.entries(LIBRARY_HEADERS)) {
+    if (included.has(header)) continue;
+    const used = functions.filter(fn => !ownFunctions.has(fn) && new RegExp(`\\b${fn}\\s*\\(`).test(bare));
+    if (used.length) lines += `#include <${header}> // ${AUTO_INCLUDE_NOTE} for ${used.join(', ')}\n`;
+  }
+  return lines;
+}
 
 /**
  * Generates C source code from a set of React Flow nodes and edges.
@@ -12,110 +47,110 @@ const readField = (node: Node, key: string): string => (node.data as any)[key] |
  * @returns Generated C code string
  */
 export function generateCCode(nodes: Node[], edges: Edge[]): string {
-  let code = '';
+  const ownFunctions = new Set(nodes.filter(n => n.data.type === 'function-def').map(n => readField(n, 'varName').trim()));
+  const program = generateProgram(nodes, edges);
+  const added = autoIncludes(program, ownFunctions);
+  if (!added) return program;
+  // After the learner's own includes, before #defines and code.
+  const lines = program.split('\n');
+  let at = 0;
+  while (at < lines.length && /^\s*#\s*include\b/.test(lines[at])) at++;
+  const head = lines.slice(0, at).join('\n');
+  const rest = lines.slice(at).join('\n');
+  return `${head ? `${head}\n` : ''}${added}${head || /^\s*#/.test(rest) ? '' : '\n'}${rest}`;
+}
+
+function generateProgram(nodes: Node[], edges: Edge[]): string {
+  const ofType = (type: string) => nodes.filter(n => n.data.type === type);
+  const nodeById = new Map(nodes.map(n => [n.id, n]));
+  const visited = new Set<string>();
+
+  /** One node's own code (which includes its body). */
+  const codeOf = (node: Node, indentLevel: number): string => NODE_REGISTRY[node.data.type as string]?.toCode({
+    node, nodes, edges, visited, indentLevel, traverse, getFieldValue: key => readField(node, key),
+  }) ?? '';
+
+  /** The code of a chain of nodes, starting at `startId`. */
+  function traverse(startId: string, indentLevel: number): string {
+    let code = '';
+    let id: string | undefined = startId;
+    while (id !== undefined && !visited.has(id)) {
+      visited.add(id);
+      const node = nodeById.get(id);
+      if (!node) break;
+      code += codeOf(node, indentLevel);
+      id = edges.find(e => e.source === node.id && (e.sourceHandle === 'next' || !e.sourceHandle))?.target;
+    }
+    return code;
+  }
 
   // 1. Preprocessor: includes first, then macro definitions (each group in canvas order)
-  const preprocessor = [
-    ...nodes.filter(n => n.data.type === 'include'),
-    ...nodes.filter(n => n.data.type === 'define'),
-  ];
+  let code = [...ofType('include'), ...ofType('define')].map(n => codeOf(n, 0)).join('');
+  if (code) code += '\n';
 
-  preprocessor.forEach(n => {
-    code += NODE_REGISTRY[n.data.type as string].toCode({
-      node: n,
-      nodes,
-      edges,
-      visited: new Set(),
-      indentLevel: 0,
-      traverse: () => '',
-      getFieldValue: (key: string) => readField(n, key)
-    });
-  });
-
-  if (preprocessor.length > 0) code += '\n';
-
-  const functionDefs = nodes.filter(n => n.data.type === 'function-def');
-  const visited = new Set<string>();
-  const nodeById = new Map(nodes.map(n => [n.id, n] as const));
-
-  /**
-   * Recursively traverses the flow starting from a node.
-   * 
-   * @param currentId ID of the node to start from
-   * @param indentLevel Current indentation level
-   * @returns Generated code for the sub-flow
-   */
-  function traverse(currentId: string, indentLevel: number): string {
-    if (visited.has(currentId)) return '';
-    visited.add(currentId);
-
-    const node = nodeById.get(currentId);
-    if (!node) return '';
-
-    const registryItem = NODE_REGISTRY[node.data.type as string];
-    let blockCode = '';
-
-    if (registryItem?.toCode) {
-      blockCode += registryItem.toCode({
-        node,
-        nodes,
-        edges,
-        visited,
-        indentLevel,
-        traverse,
-        getFieldValue: (key: string) => readField(node, key)
-      });
-    }
-
-    // Find next node in the linear execution flow
-    const nextEdge = edges.find(e => e.source === currentId && (e.sourceHandle === 'next' || !e.sourceHandle));
-    if (nextEdge) {
-      blockCode += traverse(nextEdge.target, indentLevel);
-    }
-
-    return blockCode;
+  // 2. Struct definitions, so globals, functions and main can all use them.
+  for (const struct of ofType('struct')) {
+    visited.add(struct.id);
+    code += codeOf(struct, 0);
   }
 
-  // 2. Global declarations: everything chained from a Global Scope node is emitted at file
+  // 3. Global declarations: everything chained from a Global Scope node is emitted at file
   // scope, before any function, so both functions and main can use it.
-  let globalsCode = '';
-  nodes.filter(n => n.data.type === 'globals').forEach(globalsNode => {
-    const startEdge = edges.find(e => e.source === globalsNode.id && e.sourceHandle === 'next');
-    if (startEdge) globalsCode += traverse(startEdge.target, 0);
-  });
-  if (globalsCode) code += globalsCode + '\n';
+  let globals = '';
+  for (const node of ofType('globals')) {
+    const start = edges.find(e => e.source === node.id && e.sourceHandle === 'next');
+    if (start) globals += traverse(start.target, 0);
+  }
 
-  // 3. Function definitions (excluding main)
-  functionDefs.forEach(func => {
-    const registryItem = NODE_REGISTRY['function-def'];
-    if (registryItem) {
-      code += registryItem.toCode({
-        node: func,
-        nodes,
-        edges,
-        visited,
-        indentLevel: 0,
-        traverse,
-        getFieldValue: (key: string) => readField(func, key)
-      });
-    }
-  });
+  // 4. Function definitions, with a declaration for the ones that need it.
+  const functions = orderFunctions(
+    ofType('function-def').map(node => ({ name: readField(node, 'varName').trim(), text: codeOf(node, 0) })), globals);
+  globals += functions.declarations;
+  if (globals) code += `${globals}\n`;
+  code += functions.definitions;
 
-  // 4. Main Function Generation
+  // 5. main
   const mainNode = nodes.find(n => n.data.type === 'main');
-  if (!mainNode) return "// Add a 'Main' node to start generating code.\n" + code;
+  if (!mainNode) return `${NO_MAIN_NOTE} to start generating code.\n${code}`;
 
-  code += 'int main() {\n';
-  const startEdge = edges.find(e => e.source === mainNode.id);
-  const mainBody = startEdge ? traverse(startEdge.target, 1) : '';
-  code += mainBody;
-
+  const start = edges.find(e => e.source === mainNode.id);
+  const mainBody = start ? traverse(start.target, 1) : '';
   // Ensure main returns 0 if its own body has no return statement
   // (returns inside other function definitions must not suppress this).
-  if (!/\breturn\b/.test(mainBody)) {
-    code += '    return 0;\n';
-  }
-  code += '}\n';
+  const ending = /\breturn\b/.test(codeOnly(mainBody)) ? '' : '    return 0;\n';
+  return `${code}int main(${readField(mainNode, 'params')}) {\n${mainBody}${ending}}\n`;
+}
 
-  return code;
+interface FunctionCode {
+  name: string;
+  text: string;
+}
+
+/**
+ * Puts each function after the ones it calls: C must see a function before it's used, whatever
+ * order the nodes were placed in. Of two functions that call each other, the one written second is
+ * declared first.
+ */
+function orderFunctions(functions: FunctionCode[], globals: string): { declarations: string; definitions: string } {
+  const callTo = (name: string, end = '') => new RegExp(`\\b${name.replace(/\W/g, '\\$&')}\\s*\\(${end}`);
+  const started = new Set<FunctionCode>();
+  const finished = new Set<FunctionCode>();
+  let declarations = '';
+  let definitions = '';
+
+  const write = (fn: FunctionCode) => {
+    if (started.has(fn)) return;
+    started.add(fn);
+    for (const other of functions) {
+      if (other === fn || !other.name || !callTo(other.name).test(fn.text)) continue;
+      // One the globals declare already (int isOdd(int n);) can stay where it is.
+      if (callTo(other.name, '[^;{]*\\)\\s*;').test(globals + declarations)) continue;
+      if (started.has(other) && !finished.has(other)) declarations += `${other.text.slice(0, other.text.indexOf(' {\n'))};\n`;
+      else write(other);
+    }
+    definitions += fn.text;
+    finished.add(fn);
+  };
+  functions.forEach(write);
+  return { declarations, definitions };
 }

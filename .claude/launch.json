@@ -1,0 +1,24 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "seec-dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev:app"],
+      "port": 3000
+    },
+    {
+      "name": "tutor-server",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "tutor-server"],
+      "port": 8000
+    },
+    {
+      "name": "tutor-server-offline",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "tutor-server"],
+      "env": { "SEEC_CLOUD_AI": "off", "SEEC_TUTOR_PORT": "8001" },
+      "port": 8001
+    }
+  ]
+}

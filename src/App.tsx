@@ -1,417 +1,168 @@
-import { Chatbox } from './components/Chatbox';
-import React, { useState, useCallback } from 'react';
-import {ReactFlowProvider,} from '@xyflow/react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ReactFlowProvider } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { getTimestamp } from './lib/utils';
-import { FlowCanvas } from './components/FlowCanvas';
-import { TopBar } from './components/TopBar';
-import { Sidebar } from './components/NodePalette';
-import { TerminalPanel } from './components/TerminalPanel';
+import { Chatbox } from './components/Chatbox';
+import { FlowCanvas, type FlowCanvasActions } from './components/FlowCanvas';
 import { CodePreview } from './components/GeneratedCodePanel';
-import { SettingsDialog } from './components/SettingsDialog';
-import { useGlobalTerminal, TerminalMessage } from './services/webhooks';
+import { Sidebar } from './components/NodePalette';
+import { SettingsDialog, type Theme } from './components/SettingsDialog';
+import { TerminalPanel } from './components/TerminalPanel';
+import { TopBar } from './components/TopBar';
+import { LevelSelector } from './components/tutorial/LevelSelector';
+import { TutorialProvider, useTutorialActions } from './components/tutorial/TutorialContext';
+import { TutorialOverlay } from './components/tutorial/TutorialOverlay';
+import { WelcomeModal } from './components/tutorial/WelcomeModal';
+import { usePanelWidth } from './hooks/usePanelWidth';
+import { useProgramRunner } from './hooks/useProgramRunner';
+import { useStableCallback } from './hooks/useStableCallback';
+import { lastRunLog, useTerminal } from './hooks/useTerminal';
+import { downloadText } from './lib/download';
+import { readText, writeText } from './lib/storage';
 
-// Keeps long-running/looping programs from growing the terminal (and its re-render cost) without bound.
-const MAX_TERMINAL_LINES = 2000;
-// Safety cap on what is sent to the AI; errors are almost always at the end of the log.
-const MAX_AI_LOG_LINES = 200;
-// Status lines written when a Run/Debug starts; "Explain" sends only what follows the latest one.
-const RUN_START_MARKER = 'Starting execution via WebSocket...';
-const DEBUG_START_MARKER = 'Spawning GDB Environment (-g -O0)...';
+const THEME_KEY = 'seec-theme';
 
-function getLastRunLogs(logs: string[]): string[] {
-  for (let i = logs.length - 1; i >= 0; i--) {
-    if (logs[i].endsWith(RUN_START_MARKER) || logs[i].endsWith(DEBUG_START_MARKER)) {
-      return logs.slice(i);
-    }
+function useTheme() {
+  const [theme, setTheme] = useState<Theme>(() => (readText(THEME_KEY) === 'light' ? 'light' : 'dark'));
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    writeText(THEME_KEY, theme);
+  }, [theme]);
+  return [theme, setTheme] as const;
+}
+
+const onPaletteDragStart = (event: React.DragEvent, nodeType: string) => {
+  event.dataTransfer.setData('application/reactflow', nodeType);
+  event.dataTransfer.effectAllowed = 'move';
+};
+
+/** The compiler's complaint about the code, or null when it compiles. */
+async function compileProblem(code: string): Promise<string | null> {
+  try {
+    const response = await fetch('/api/compile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
+    });
+    const data = await response.json();
+    if (!response.ok) return `Compile endpoint error: ${data.error || 'Unknown error'}`;
+    return data.ok ? null : `Compilation failed:\n${data.output || 'No output'}`;
+  } catch (error) {
+    return `Network or compile error: ${error instanceof Error ? error.message : String(error)}`;
   }
-  // No run in the (trimmed) history: fall back to the whole log.
-  return logs;
 }
 
-function downloadBlob(content: string, type: string, filename: string) {
-  const url = URL.createObjectURL(new Blob([content], { type }));
-  const element = document.createElement('a');
-  element.href = url;
-  element.download = filename;
-  document.body.appendChild(element);
-  element.click();
-  document.body.removeChild(element);
-  // Release the blob once the download has been handed off.
-  setTimeout(() => URL.revokeObjectURL(url), 0);
-}
-
-// --- Main Component ---
-
-function Flow() {
-  // Core editor state
+function Workspace({ flowActionsRef }: { flowActionsRef: React.RefObject<FlowCanvasActions | null> }) {
+  const tutorial = useTutorialActions();
+  const [theme, setTheme] = useTheme();
   const [generatedCode, setGeneratedCode] = useState('');
   const [nodesCount, setNodesCount] = useState(0);
-  const [copied, setCopied] = useState(false);
 
-  // Layout panel state
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarWidth, startSidebarResize] = usePanelWidth({ initial: 256, min: 168, max: 420, handle: 'right' });
   const [codePanelOpen, setCodePanelOpen] = useState(true);
-  const [sidebarWidth, setSidebarWidth] = useState(256);
-  const [codePanelWidth, setCodePanelWidth] = useState(384);
-
-  const handlePanelResize = useCallback((panel: 'sidebar' | 'code', event: React.PointerEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    const startX = event.clientX;
-    const startWidth = panel === 'sidebar' ? sidebarWidth : codePanelWidth;
-    const direction = panel === 'sidebar' ? 1 : -1;
-    const minWidth = panel === 'sidebar' ? 168 : 240;
-    const maxWidth = panel === 'sidebar' ? 420 : 600;
-
-    const handlePointerMove = (pointerEvent: PointerEvent) => {
-      const width = Math.min(maxWidth, Math.max(minWidth, startWidth + (pointerEvent.clientX - startX) * direction));
-      if (panel === 'sidebar') setSidebarWidth(width);
-      else setCodePanelWidth(width);
-    };
-    const stopResizing = () => {
-      window.removeEventListener('pointermove', handlePointerMove);
-      window.removeEventListener('pointerup', stopResizing);
-      window.removeEventListener('pointercancel', stopResizing);
-    };
-
-    window.addEventListener('pointermove', handlePointerMove);
-    window.addEventListener('pointerup', stopResizing, { once: true });
-    window.addEventListener('pointercancel', stopResizing, { once: true });
-  }, [sidebarWidth, codePanelWidth]);
-
-  // Runtime / terminal state
-  const [terminalOpen, setTerminalOpen] = useState(false);
-  const [terminalHeight, setTerminalHeight] = useState(280);
-  const [terminalLogs, setTerminalLogs] = useState<string[]>([]);
-  const [terminalInput, setTerminalInput] = useState('');
-  const [isRunning, setIsRunning] = useState(false);
-  const [isDebugMode, setIsDebugMode] = useState(false);
-  const [isCurrentlyDebugging, setIsCurrentlyDebugging] = useState(false);
-  const [isDebugWaitingForInput, setIsDebugWaitingForInput] = useState(false);
-  const [currentDebugLine, setCurrentDebugLine] = useState<number | null>(null);
-  const [hasError, setHasError] = useState(false);
-  const [activeErrorLog, setActiveErrorLog] = useState('');
-
-  // Chat / import modal state
+  const [codePanelWidth, startCodePanelResize] = usePanelWidth({ initial: 384, min: 240, max: 600, handle: 'left' });
   const [showChat, setShowChat] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
-    return localStorage.getItem('seec-theme') === 'light' ? 'light' : 'dark';
-  });
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
-  const flowActionsRef = React.useRef<import('./components/FlowCanvas').FlowCanvasActions | null>(null);
+  const openSettings = useCallback(() => setShowSettings(true), []);
+  const closeSettings = useCallback(() => setShowSettings(false), []);
+  /** A failed run the Chat should explain; '' = none. */
+  const [errorToExplain, setErrorToExplain] = useState('');
 
-  const registerFlowActions = React.useCallback((actions: import('./components/FlowCanvas').FlowCanvasActions | null) => {
-    flowActionsRef.current = actions;
-  }, []);
+  const terminal = useTerminal();
+  const runner = useProgramRunner({ code: generatedCode, terminal, onRunFinished: tutorial.reportRunResult });
+  const programRunning = runner.state !== 'idle';
 
-  const handleAskAI = useCallback(() => {
-    const fullLogString = getLastRunLogs(terminalLogs).slice(-MAX_AI_LOG_LINES).join("\n");
-    setActiveErrorLog(fullLogString);
+  // The tutorial's Run & check shows its stages and output in this terminal, and uses this Run
+  // when the tutor server is offline.
+  useEffect(() => {
+    tutorial.registerTerminal({ open: () => terminal.setOpen(true), log: terminal.log, run: runner.runWithInput });
+    return () => tutorial.registerTerminal(null);
+  }, [tutorial, terminal.setOpen, terminal.log, runner.runWithInput]);
+
+  // ----- Chat -----
+  const explainError = useStableCallback(() => {
+    setErrorToExplain(lastRunLog(terminal.lines));
     setShowChat(true);
-  }, [terminalLogs]);
+  });
+  const clearErrorToExplain = useCallback(() => setErrorToExplain(''), []);
+  const clearTerminal = useCallback(() => {
+    terminal.clear();
+    setErrorToExplain('');
+  }, [terminal.clear]);
+  /** What the Chat's AI sees: the canvas, the code, and the last run if it failed. */
+  const getChatContext = useStableCallback(() => ({
+    code: generatedCode,
+    canvas: tutorial.describeCanvas(),
+    compilerErrors: terminal.hasError ? lastRunLog(terminal.lines) : '',
+  }));
 
+  // ----- Canvas -----
+  const registerFlowActions = useCallback((actions: FlowCanvasActions | null) => {
+    flowActionsRef.current = actions;
+  }, [flowActionsRef]);
+  const addNode = useCallback((type: string) => flowActionsRef.current?.addNode(type), [flowActionsRef]);
+  const buildOnCanvas = useCallback<React.ComponentProps<typeof Chatbox>['buildOnCanvas']>(
+    (nodes, edges) => Boolean(flowActionsRef.current?.replaceFlow(nodes, edges)),
+    [flowActionsRef],
+  );
+  const reloadCodeToNodes = useStableCallback(() => {
+    if (generatedCode.trim()) flowActionsRef.current?.importCode(generatedCode);
+  });
+
+  // ----- Files -----
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const loadProject = useCallback(() => fileInputRef.current?.click(), []);
   const saveProject = useCallback(() => {
     const json = flowActionsRef.current?.exportProject();
-    if (json) {
-      downloadBlob(json, 'application/json', 'project.seec');
-    }
-  }, []);
-
-  const loadProject = useCallback(() => {
-    fileInputRef.current?.click();
-  }, []);
-
-  const handleFileChange = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
+    if (json) downloadText(json, 'application/json', 'project.seec');
+  }, [flowActionsRef]);
+  const openProjectFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-
-    if (file && flowActionsRef.current?.importProject) {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const content = e.target?.result as string;
-        flowActionsRef.current?.importProject(content);
-      };
-      reader.readAsText(file);
+    event.target.value = ''; // so the same file can be picked again
+    if (file) flowActionsRef.current?.importProject(await file.text());
+  };
+  const exportC = useStableCallback(async () => {
+    const code = generatedCode;
+    terminal.logTimed('Status', 'Validating compilation before download...');
+    const problem = await compileProblem(code);
+    if (problem) {
+      terminal.logTimed('Error', problem);
+      terminal.setOpen(true);
+      return;
     }
-
-    event.target.value = '';
-  }, []);
-
-  const copyToClipboard = useCallback(() => {
-    navigator.clipboard.writeText(generatedCode).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }).catch((error) => {
-      console.error('Failed to copy code:', error);
-    });
-  }, [generatedCode]);
-
-  const reloadCodeToNodes = useCallback(() => {
-    if (generatedCode.trim()) {
-      flowActionsRef.current?.importCode(generatedCode);
-    }
-  }, [generatedCode]);
-
-  const editingDisabled = isRunning || isDebugMode || isCurrentlyDebugging;
-
-  const downloadAsCFile = useCallback(() => {
-    (async () => {
-      addTerminalLog('Status', `[${getTimestamp()}] Validating compilation before download...`);
-      try {
-        const res = await fetch('/api/compile', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ code: generatedCode })
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          addTerminalLog('Error', `[${getTimestamp()}] Compile endpoint error: ${data.error || 'Unknown error'}`);
-          setTerminalOpen(true);
-          return;
-        }
-
-        if (!data.ok) {
-          addTerminalLog('Error', `[${getTimestamp()}] Compilation failed:\n${data.output || 'No output'}`);
-          setTerminalOpen(true);
-          return;
-        }
-
-        // Compilation succeeded; proceed to download source file
-        downloadBlob(generatedCode, 'text/plain', 'program.c');
-        addTerminalLog('Status', `[${getTimestamp()}] Compilation OK — source downloaded.`);
-      } catch (err) {
-        addTerminalLog('Error', `[${getTimestamp()}] Network or compile error: ${err instanceof Error ? err.message : String(err)}`);
-        setTerminalOpen(true);
-      }
-    })();
-  }, [generatedCode]);
-
-  const clearTerminal = useCallback(() => {
-    setTerminalLogs([]);
-    setHasError(false);
-    setActiveErrorLog('');
-  }, []);
-
-  type TerminalLogType = 'Status' | 'Error' | 'Outputs';
-  const lastLogTypeRef = React.useRef<TerminalLogType | null>(null);
-
-  const resetExecutionState = useCallback(() => {
-    setIsRunning(false);
-    setIsDebugMode(false);
-    setIsCurrentlyDebugging(false);
-    setIsDebugWaitingForInput(false);
-    setCurrentDebugLine(null);
-  }, []);
-
-  const addTerminalLog = useCallback((type: TerminalLogType, message: string) => {
-    if (!message) return;
-
-    const normalized = message.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
-    const segments = normalized.split("\n");
-    const prefix = type === "Error" ? "! " : type === "Outputs" ? "> " : "";
-    const isContinuousOutput = type === "Outputs" && lastLogTypeRef.current === "Outputs";
-
-    setTerminalLogs(prev => {
-      // If empty logs array, initialize with prefix on all lines so styling applies
-      if (prev.length === 0) {
-        return segments.map(seg => `${prefix}${seg}`).slice(-MAX_TERMINAL_LINES);
-      }
-
-      // Start from at most MAX_TERMINAL_LINES of history so the copy stays bounded.
-      const next = prev.length > MAX_TERMINAL_LINES ? prev.slice(-MAX_TERMINAL_LINES) : [...prev];
-
-      if (isContinuousOutput) {
-        // 1. Append the first segment to the existing output line
-        next[next.length - 1] += segments[0];
-
-        // 2. Any line created by \n gets the prefix so it keeps the output color!
-        for (let i = 1; i < segments.length; i++) {
-          next.push(`${prefix}${segments[i]}`);
-        }
-      } else {
-        // Different log type: start new lines, all carrying the new prefix
-        segments.forEach((segment) => {
-          next.push(`${prefix}${segment}`);
-        });
-      }
-
-      return next.length > MAX_TERMINAL_LINES ? next.slice(-MAX_TERMINAL_LINES) : next;
+    downloadText(code, 'text/plain', 'program.c');
+    terminal.logTimed('Status', 'Compilation OK — source downloaded.');
   });
-
-  lastLogTypeRef.current = type;
-  if (type === "Error") {
-    setHasError(true);
-  }
-}, []);
-
-  // ===== WebSocket Terminal Handler =====
-  const handleTerminalMessage = useCallback((message: TerminalMessage) => {
-    const { event, text } = message;
-
-    if (!text) return;
-
-    if (event === 'Outputs') {
-      addTerminalLog('Outputs', text);
-      return;
-    }
-
-    if (event === 'Error') {
-      addTerminalLog('Error', text);
-      if (
-        /Compilation error|Compiler error|Internal error|Debug error|GDB runtime error|No active debug session running|(GCC|GDB) not found/i.test(text)
-      ) {
-        resetExecutionState();
-      }
-      return;
-    }
-
-    if (event === 'Status') {
-      const pausedMatch = text.match(/Paused at line\s+(\d+)/i);
-      if (pausedMatch) {
-        setIsDebugWaitingForInput(false);
-        setIsRunning(true);
-        setIsDebugMode(true);
-        setIsCurrentlyDebugging(true);
-        setCurrentDebugLine(Number(pausedMatch[1]));
-        return;
-      }
-      
-      addTerminalLog('Status', text);
-      const waitingMatch = text.match(/Waiting for input at line\s+(\d+)/i);
-      if (waitingMatch) {
-        setIsDebugWaitingForInput(true);
-        setIsRunning(true);
-        setIsDebugMode(true);
-        setIsCurrentlyDebugging(true);
-        setCurrentDebugLine(Number(waitingMatch[1]));
-        return;
-      }
-
-      if (/Process exited with code|Execution stopped by user\./i.test(text)) {
-        resetExecutionState();
-        return;
-      }
-
-      if (/Debug process exited with code|Debug session stopped\./i.test(text)) {
-        resetExecutionState();
-      }
-    }
-  }, [addTerminalLog, resetExecutionState]);
-
-  // Initialize WebSocket connection
-  const { runCode, sendInput, stopExecution, startDebug, debugStep } = useGlobalTerminal(handleTerminalMessage);
-
-  const handleRun = useCallback(async (e?: React.MouseEvent) => {
-    if (e) { e.preventDefault(); e.stopPropagation(); }
-    setTerminalOpen(true);
-    if (!generatedCode.trim() || generatedCode.includes("// Add a 'Main' node")) { 
-      addTerminalLog("Error", `[${getTimestamp()}] Error: Please add a 'Main' node to your flow before running.`); 
-      return; 
-    }
-
-    setIsRunning(true);
-    setHasError(false);
-    setActiveErrorLog("");
-    addTerminalLog("Status", `[${getTimestamp()}] ${RUN_START_MARKER}`);
-
-    runCode(generatedCode);
-  }, [generatedCode, runCode, addTerminalLog]);
-
-  const handleStopRun = useCallback(() => {
-    addTerminalLog("Status", `[${getTimestamp()}] Stop requested...`);
-    stopExecution();
-  }, [stopExecution, addTerminalLog]);
-
-  const handleTerminalInputSubmit = useCallback(() => {
-    if (!terminalInput.trim()) {
-      return;
-    }
-
-    const inputValue = terminalInput;
-    addTerminalLog("Outputs", inputValue);
-    setTerminalInput('');
-
-    sendInput(inputValue);
-  }, [terminalInput, sendInput, addTerminalLog]);
-
-  const handleDebug = useCallback(() => {
-    if (!generatedCode.trim() || generatedCode.includes("// Add a 'Main' node")) {
-      setTerminalOpen(true);
-      addTerminalLog("Error", `[${getTimestamp()}] Error: Cannot initialize Debug Mode without an active 'Main' node.`);
-      return;
-    }
-
-    setTerminalOpen(true);
-    setIsRunning(true);
-    setIsDebugMode(true);
-    setHasError(false);
-    setActiveErrorLog("");
-    addTerminalLog("Status", `[${getTimestamp()}] ${DEBUG_START_MARKER}`);
-
-    setIsCurrentlyDebugging(true);
-    startDebug(generatedCode);
-  }, [generatedCode, startDebug, addTerminalLog]);
-
-  // Stepping is blocked while the program waits for stdin.
-  const [handleStepOver, handleStepInto, handleStepOut] = React.useMemo(
-    () => (['OVER', 'INTO', 'OUT'] as const).map((mode) => () => {
-      if (!isDebugWaitingForInput) debugStep(mode);
-    }),
-    [debugStep, isDebugWaitingForInput]
-  );
-
-  const handleStopDebug = useCallback(() => {
-    stopExecution();
-    resetExecutionState();
-  }, [stopExecution, resetExecutionState]);
-
-  const onDragStart = useCallback((event: React.DragEvent, nodeType: string) => {
-    event.dataTransfer.setData('application/reactflow', nodeType);
-    event.dataTransfer.effectAllowed = 'move';
-  }, []);
-
-  const addNode = useCallback((type: string) => {
-    flowActionsRef.current?.addNode(type);
-  }, []);
-
-  React.useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    localStorage.setItem('seec-theme', theme);
-  }, [theme]);
 
   return (
     <div data-theme={theme} className="flex flex-col h-screen w-screen bg-zinc-950 overflow-hidden">
       <input
         type="file"
         ref={fileInputRef}
-        onChange={handleFileChange}
+        onChange={openProjectFile}
         accept=".seec,application/json"
         className="hidden"
       />
       <TopBar
-        downloadAsCFile={downloadAsCFile}
-        handleRun={handleRun}
-        handleStopRun={handleStopRun}
-        handleDebug={handleDebug}
-        handleStepInto={handleStepInto}
-        handleStepOver={handleStepOver}
-        handleStepOut={handleStepOut}
-        handleStopDebug={handleStopDebug}
-        isRunning={isRunning}
-        isDebugStyleMode={isDebugMode}
-        isCurrentlyDebugging={isCurrentlyDebugging}
-        currentDebugLine={currentDebugLine}
-        saveProject={saveProject}
-        loadProject={loadProject}
+        runState={runner.state}
+        debugLine={runner.debugLine}
+        onRun={runner.run}
+        onDebug={runner.debug}
+        onStop={runner.stop}
+        onStep={runner.step}
+        onExportC={exportC}
+        onSaveProject={saveProject}
+        onLoadProject={loadProject}
         showChat={showChat}
         setShowChat={setShowChat}
-        onOpenSettings={() => setShowSettings(true)}
+        onOpenSettings={openSettings}
+        onOpenTutorials={tutorial.openLevelSelector}
       />
 
       <SettingsDialog
         open={showSettings}
         theme={theme}
-        onClose={() => setShowSettings(false)}
+        onClose={closeSettings}
         onThemeChange={setTheme}
       />
 
@@ -420,34 +171,33 @@ function Flow() {
           sidebarOpen={sidebarOpen}
           setSidebarOpen={setSidebarOpen}
           sidebarWidth={sidebarWidth}
-          onResizeStart={(event) => handlePanelResize('sidebar', event)}
+          onResizeStart={startSidebarResize}
           addNode={addNode}
-          onDragStart={onDragStart}
+          onDragStart={onPaletteDragStart}
         />
 
-        {/* Canvas Area */}
         <div className="flex-1 min-w-0 flex flex-col relative">
           <div className="flex-1 relative">
             <FlowCanvas
               onCodeChange={setGeneratedCode}
               onNodesCountChange={setNodesCount}
-              editingDisabled={editingDisabled}
+              editingDisabled={programRunning}
               registerActions={registerFlowActions}
             />
+            <TutorialOverlay code={generatedCode} />
           </div>
 
           <TerminalPanel
-            terminalOpen={terminalOpen}
-            setTerminalOpen={setTerminalOpen}
-            terminalHeight={terminalHeight}
-            setTerminalHeight={setTerminalHeight}
-            terminalLogs={terminalLogs}
+            open={terminal.open}
+            setOpen={terminal.setOpen}
+            lines={terminal.lines}
             onClear={clearTerminal}
-            hasError={hasError}
-            handleAskAI={handleAskAI}
-            terminalInput={terminalInput}
-            setTerminalInput={setTerminalInput}
-            onSubmitInput={handleTerminalInputSubmit}
+            hasError={terminal.hasError}
+            onExplainError={explainError}
+            onSubmitInput={runner.submitInput}
+            waitingForInput={runner.waitingForInput}
+            programRunning={programRunning}
+            inputEnabled={runner.acceptsInput}
           />
         </div>
 
@@ -455,36 +205,39 @@ function Flow() {
           codePanelOpen={codePanelOpen}
           setCodePanelOpen={setCodePanelOpen}
           codePanelWidth={codePanelWidth}
-          onResizeStart={(event) => handlePanelResize('code', event)}
+          onResizeStart={startCodePanelResize}
           generatedCode={generatedCode}
           onCodeChange={setGeneratedCode}
-          copyToClipboard={copyToClipboard}
           reloadCodeToNodes={reloadCodeToNodes}
-          editingDisabled={editingDisabled}
-          copied={copied}
+          editingDisabled={programRunning}
           nodesCount={nodesCount}
-          isCurrentlyDebugging={isCurrentlyDebugging}
-          currentDebugLine={currentDebugLine}
+          debugLine={runner.debugLine}
         />
       </div>
 
-      {/* Linked Chatbox instance */}
       <Chatbox
         showChat={showChat}
         setShowChat={setShowChat}
-        initialError={activeErrorLog}
-        initialCode={generatedCode}
-        clearInitialError={() => setActiveErrorLog('')}
+        initialError={errorToExplain}
+        getContext={getChatContext}
+        clearInitialError={clearErrorToExplain}
+        buildOnCanvas={buildOnCanvas}
       />
 
+      <LevelSelector />
+      <WelcomeModal />
     </div>
   );
 }
 
 export default function App() {
+  const flowActionsRef = useRef<FlowCanvasActions | null>(null);
+  const getFlowActions = useCallback(() => flowActionsRef.current, []);
   return (
     <ReactFlowProvider>
-      <Flow />
+      <TutorialProvider getFlowActions={getFlowActions}>
+        <Workspace flowActionsRef={flowActionsRef} />
+      </TutorialProvider>
     </ReactFlowProvider>
   );
 }

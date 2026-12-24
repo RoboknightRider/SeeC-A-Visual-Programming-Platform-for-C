@@ -12,20 +12,16 @@ const NODE_ICON_COLOR_CLASSES: Record<string, string> = {
   orange: 'text-orange-500',
 };
 
-const getCategoryIcon = (category: string) => {
-  const Icon = Object.values(NODE_REGISTRY).find(item => item.category === category)?.icon || Box;
-  return <Icon size={10} />;
-};
-
-const getCategoriesInDisplayOrder = (): string[] => {
-  const registeredCategories = [...new Set(Object.values(NODE_REGISTRY).map(item => item.category))];
-  const preferredCategories = NODE_CATEGORY_ORDER.filter(category => registeredCategories.includes(category));
-  const additionalCategories = registeredCategories
-    .filter(category => !NODE_CATEGORY_ORDER.includes(category as (typeof NODE_CATEGORY_ORDER)[number]))
-    .sort((first, second) => first.localeCompare(second));
-
-  return [...preferredCategories, ...additionalCategories];
-};
+/** The palette's sections: the known categories in their set order, then any others by name. */
+const CATEGORIES = (() => {
+  const items = Object.values(NODE_REGISTRY);
+  const known: readonly string[] = NODE_CATEGORY_ORDER;
+  const others = [...new Set(items.map(item => item.category))].filter(category => !known.includes(category)).sort();
+  return [...known, ...others]
+    .map(name => ({ name, items: items.filter(item => item.category === name) }))
+    .filter(category => category.items.length > 0)
+    .map(category => ({ ...category, Icon: category.items[0].icon || Box }));
+})();
 
 export const Sidebar = React.memo(({
   sidebarOpen,
@@ -65,38 +61,37 @@ export const Sidebar = React.memo(({
     </button>
 
     <div className={cn("flex-1 overflow-y-auto overflow-x-hidden p-4 space-y-6", !sidebarOpen && "px-0 py-4 space-y-4 no-scrollbar")}>
-      {getCategoriesInDisplayOrder().map(category => (
-        <div key={category}>
+      {CATEGORIES.map(({ name, items, Icon: CategoryIcon }) => (
+        <div key={name}>
           {sidebarOpen && (
             <h2 className="text-[10px] font-bold text-zinc-500 uppercase mb-3 tracking-widest flex items-center gap-2">
-              {getCategoryIcon(category)}
-              {category}
+              <CategoryIcon size={10} />
+              {name}
             </h2>
           )}
           <div className="grid grid-cols-1 gap-2">
-            {Object.values(NODE_REGISTRY)
-              .filter(item => item.category === category)
-              .map(item => {
-                const Icon = item.icon;
-                const iconColorClass = NODE_ICON_COLOR_CLASSES[item.color || ''] || 'text-zinc-500';
+            {items.map(item => {
+              const Icon = item.icon;
+              const iconColorClass = NODE_ICON_COLOR_CLASSES[item.color || ''] || 'text-zinc-500';
 
-                return (
-                  <button
-                    key={item.type}
-                    onClick={() => addNode(item.type)}
-                    onDragStart={(event) => onDragStart(event, item.type)}
-                    draggable
-                    title={!sidebarOpen ? item.label : undefined}
-                    className={cn(
-                      "flex items-center gap-3 p-2.5 rounded-lg bg-zinc-800/50 hover:bg-zinc-800 border border-zinc-700/50 transition-all text-xs text-zinc-300 group cursor-grab active:cursor-grabbing",
-                      !sidebarOpen && "aspect-square justify-center p-0 w-8 h-8 mx-auto"
-                    )}
-                  >
-                    <Icon className={cn("w-3.5 h-3.5 shrink-0 opacity-70 group-hover:opacity-100 transition-opacity", iconColorClass)} />
-                    {sidebarOpen && item.label}
-                  </button>
-                );
-              })}
+              return (
+                <button
+                  key={item.type}
+                  data-tutorial={`palette-item-${item.type}`}
+                  onClick={() => addNode(item.type)}
+                  onDragStart={(event) => onDragStart(event, item.type)}
+                  draggable
+                  title={!sidebarOpen ? item.label : undefined}
+                  className={cn(
+                    "flex items-center gap-3 p-2.5 rounded-lg bg-zinc-800/50 hover:bg-zinc-800 border border-zinc-700/50 transition-all text-xs text-zinc-300 group cursor-grab active:cursor-grabbing",
+                    !sidebarOpen && "aspect-square justify-center p-0 w-8 h-8 mx-auto"
+                  )}
+                >
+                  <Icon className={cn("w-3.5 h-3.5 shrink-0 opacity-70 group-hover:opacity-100 transition-opacity", iconColorClass)} />
+                  {sidebarOpen && item.label}
+                </button>
+              );
+            })}
           </div>
         </div>
       ))}

@@ -1,47 +1,88 @@
-import { Node, Edge } from "@xyflow/react";
-import { NODE_REGISTRY } from "../components/Nodes";
-import { layoutCodeLike } from "./flowLayout";
-
 /**
- * Local C Code to Nodes Parser
- * This module handles the conversion of C source code into React Flow nodes and edges
- * without relying on external AI services.
+ * C code -> nodes and edges, without any AI. The code is walked statement by statement;
+ * parser/syntax.ts says which node each one is.
  */
+import type { Edge, Node } from '@xyflow/react';
+import { NODE_REGISTRY } from '../components/Nodes';
+import { AUTO_INCLUDE_NOTE } from './codeGenerator';
+import { layoutCodeLike } from './flowLayout';
+import { COMMENT_MARKER_AT_START, markComments, restoreComments } from './parser/comments';
+import { findAtTopLevel, findStatementEnd, isBalanced, matchingClose, scan } from './parser/scan';
+import { matchBlockStart, matchControlHeader, matchStatement, matchTemplateStart, syntaxesOf } from './parser/syntax';
 
 interface ParserState {
   nodes: Node[];
   edges: Edge[];
+  /** Nodes are placed one under the other in source order; layoutCodeLike then lays them out. */
   currentY: number;
   nodeCount: number;
+  /** Text of each comment markComments kept, by marker number. */
+  comments: string[];
 }
 
 const GLOBALS_NODE_ID = 'globals';
+const ROW_HEIGHT = 150;
+
+/** An #include the generator added itself is not an Include node: it's written again on every generate. */
+const AUTO_INCLUDE_LINE = new RegExp(`^[ \\t]*#\\s*include[^\\n]*//\\s*${AUTO_INCLUDE_NOTE}\\b[^\\n]*(\\n|$)`, 'gm');
 
 export function parseCodeToNodes(code: string): { nodes: Node[], edges: Edge[] } {
-  const state: ParserState = {
-    nodes: [],
-    edges: [],
-    currentY: 0,
-    nodeCount: 0
-  };
+  // Comments on their own line or after a statement become Comment nodes (a marker statement
+  // here); comments inside a statement are dropped.
+  const source = code.replace(/\r\n?/g, '\n').replace(AUTO_INCLUDE_LINE, '');
+  const { code: withMarkers, comments } = markComments(source);
+  const state: ParserState = { nodes: [], edges: [], currentY: 0, nodeCount: 0, comments };
 
-  // 1. Pre-process: Remove comments and normalize whitespace
-  const cleanCode = code
-    .replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '') // Remove comments
-    .replace(/\r\n?/g, '\n')
-    .trim();
+  parseBlock(withMarkers, null, 'next', state);
 
-  // 2. Parse everything through one syntax-driven recursive walker.
-  parseBlock(cleanCode, null, 'next', state);
+  // A comment inside text kept as it is (an unusual block, an array's values) is written as a comment again.
+  for (const { data } of state.nodes) {
+    for (const [key, value] of Object.entries(data)) {
+      if (typeof value === 'string') data[key] = restoreComments(value, comments);
+    }
+  }
 
   return layoutCodeLike(state.nodes, state.edges);
 }
 
-function parseBlock(block: string, parentId: string | null, parentHandle: string, state: ParserState): number {
+// ---------------------------------------------------------------------------
+// Making nodes
+// ---------------------------------------------------------------------------
+const makeNode = (id: string, type: string, y: number, data: Record<string, unknown>): Node =>
+  ({ id, type, position: { x: 250, y }, data: { label: NODE_REGISTRY[type].label, type, ...data } });
+
+const makeEdge = (source: string, target: string, sourceHandle: string): Edge =>
+  ({ id: `e-${source}-${target}`, source, target, sourceHandle, targetHandle: 'prev' });
+
+/**
+ * Field values for a node read from code. A field the code doesn't mention is EMPTY, not the
+ * palette default: `void greet()` must not come back as `void greet(int a)` (Define Func's
+ * default parameters), which would change the program and break every call to it.
+ */
+function parsedFieldData(type: string, data: Record<string, unknown>): Record<string, unknown> {
+  const item = NODE_REGISTRY[type];
+  const empty = Object.fromEntries((item.fields ?? []).filter(f => f.type === 'text').map(f => [f.key, '']));
+  return { ...item.defaultData, ...empty, ...data };
+}
+
+/** Which node a statement is, and its fields. One no node understands is a Literal: raw code. */
+function readStatement(stmt: string): { type: string; data: Record<string, unknown> } {
+  const match = matchStatement(stmt) ?? matchStatement(`${stmt};`); // most templates end in a semicolon
+  return match ? { type: match.type, data: parsedFieldData(match.type, match.data) } : { type: 'literal', data: { value: stmt } };
+}
+
+/** Where a node's body is connected. */
+const bodyHandleOf = (type: string): 'body' | 'next' => NODE_REGISTRY[type].parserBodyHandle || 'body';
+
+// ---------------------------------------------------------------------------
+// Walking the code
+// ---------------------------------------------------------------------------
+/** Reads a block's statements into a chain below `parentId` (null = file scope). */
+function parseBlock(block: string, parentId: string | null, parentHandle: string, state: ParserState) {
   let remaining = block.trim();
   let prevId = parentId;
   let prevHandle = parentHandle;
-  let currentY = state.currentY + 150;
+  let currentY = state.currentY + ROW_HEIGHT;
 
   // At file scope, includes/functions/main stand alone (they have no Prev handle) and every
   // other statement is a global declaration, chained under a single Global Scope node.
@@ -50,436 +91,202 @@ function parseBlock(block: string, parentId: string | null, parentHandle: string
 
   const connectToPrevious = (nodeId: string, type: string) => {
     if (isFileScope) {
-      if (NODE_REGISTRY[type]?.hidePrevHandle) return;
+      if (NODE_REGISTRY[type].hidePrevHandle) return;
       if (!globalTailId) {
-        state.nodes.push({
-          id: GLOBALS_NODE_ID,
-          type: 'globals',
-          position: { x: 250, y: currentY },
-          data: { label: NODE_REGISTRY.globals.label, type: 'globals', ...NODE_REGISTRY.globals.defaultData },
-        });
+        state.nodes.push(makeNode(GLOBALS_NODE_ID, 'globals', currentY, { ...NODE_REGISTRY.globals.defaultData }));
         globalTailId = GLOBALS_NODE_ID;
       }
-      state.edges.push({ id: `e-${globalTailId}-${nodeId}`, source: globalTailId, target: nodeId, sourceHandle: 'next', targetHandle: 'prev' });
+      state.edges.push(makeEdge(globalTailId, nodeId, 'next'));
       globalTailId = nodeId;
-      return;
+    } else if (prevId) {
+      state.edges.push(makeEdge(prevId, nodeId, prevHandle));
     }
-    if (prevId) {
-      state.edges.push({ id: `e-${prevId}-${nodeId}`, source: prevId, target: nodeId, sourceHandle: prevHandle, targetHandle: 'prev' });
-    }
+  };
+
+  /** Puts a node at the end of the chain. */
+  const addNode = (id: string, type: string, data: Record<string, unknown>) => {
+    state.nodes.push(makeNode(id, type, currentY, data));
+    connectToPrevious(id, type);
+    prevId = id;
+    prevHandle = 'next';
+  };
+
+  const consume = (length: number) => { remaining = remaining.slice(length).trim(); };
+
+  /** Else after If, Case after Case... */
+  const readFollowers = (type: string) => {
+    const followers = parseStrictFollowers(remaining, prevId!, currentY, state, type);
+    if (followers) ({ currentY, prevId, remaining } = followers);
   };
 
   while (remaining.length > 0) {
     const nodeId = `node-${state.nodeCount++}`;
-    let consumed = 0;
 
-    // 0. Preprocessor directives are line-based: read exactly one (possibly continued) line so a
-    // directive can never swallow the code after it. Unsupported directives are skipped.
+    // 1. A comment kept by markComments: a Comment node in the chain. Above main (file scope) it has
+    // nowhere to go, so it's dropped there.
+    const comment = remaining.match(COMMENT_MARKER_AT_START);
+    if (comment) {
+      if (!isFileScope) {
+        addNode(nodeId, 'comment', { value: state.comments[Number(comment[1])] ?? '' });
+        currentY += ROW_HEIGHT;
+      }
+      consume(comment[0].length);
+      continue;
+    }
+
+    // 2. Preprocessor directives are line-based: read exactly one (possibly continued) line so a
+    // directive can never swallow the code after it. #if ... #endif is kept whole as raw text, since
+    // both branches would run without it. Other unsupported directives are skipped.
     if (remaining.startsWith('#')) {
+      const conditional = consumeConditional(remaining);
+      if (conditional) {
+        addNode(nodeId, 'literal', { value: conditional });
+        currentY += ROW_HEIGHT;
+        consume(conditional.length);
+        continue;
+      }
       const directive = consumeDirectiveLine(remaining);
-      const node = createDirectiveNode(directive.text, nodeId, currentY);
-      if (node) {
-        state.nodes.push(node);
-        currentY += 150;
+      const read = readDirective(directive.text);
+      if (read) {
+        state.nodes.push(makeNode(nodeId, read.type, currentY, read.data)); // stands alone
+        currentY += ROW_HEIGHT;
       }
-      remaining = remaining.substring(directive.consumed).trim();
+      consume(directive.consumed);
       continue;
     }
 
-    // 1. Structured blocks and labels (syntax ending with { or :)
-    const blockMatch = matchBlockStart(remaining);
-    if (blockMatch) {
-      const { type, consumed: blockHeaderConsumed } = blockMatch;
-      const parsedNodeId = type === 'main' ? 'main' : nodeId;
-      let data = blockMatch.data;
-      consumed = blockHeaderConsumed;
+    // 3. Blocks and labels (syntax ending with { or :)
+    const block = matchBlockStart(remaining);
+    if (block) {
+      const { type } = block;
+      const id = type === 'main' ? 'main' : nodeId;
+      const { body, consumed } = isLabelSyntaxType(type)
+        ? consumeLabelBody(remaining, block.consumed, type)
+        : consumeBracedBlock(remaining, block.consumed);
+      const tail = consumeTailSyntax(remaining.slice(consumed), type);
 
-      let innerBody = '';
-      if (isLabelSyntaxType(type)) {
-        const labelBody = consumeLabelBody(remaining, consumed, type);
-        innerBody = labelBody.body;
-        consumed = labelBody.consumed;
-      } else {
-        const bracedBody = consumeBracedBlock(remaining, consumed);
-        innerBody = bracedBody.body;
-        consumed = bracedBody.consumed;
-      }
+      let data: Record<string, string> = { ...block.data, ...tail?.data };
+      // The Main node has no Parameters field, but a program that uses argc must keep them.
+      if (type === 'main') data = data.params && data.params !== 'void' ? { params: data.params } : {};
+      addNode(id, type, parsedFieldData(type, data));
 
-      const tailResult = consumeTailSyntax(remaining.substring(consumed), NODE_REGISTRY[type].tailSyntax);
-      if (tailResult) {
-        consumed += tailResult.consumed;
-        data = { ...data, ...tailResult.data };
-      }
-
-      state.nodes.push({
-        id: parsedNodeId,
-        type: type,
-        position: { x: 250, y: currentY },
-        data: { 
-          label: NODE_REGISTRY[type].label, 
-          type: type,
-          ...NODE_REGISTRY[type].defaultData,
-          ...data
-        }
-      });
-
-      connectToPrevious(parsedNodeId, type);
-      
       state.currentY = currentY;
-      parseBlock(innerBody, parsedNodeId, resolveParserBodyHandle(type), state);
-      
-      currentY = Math.max(state.currentY + 150, currentY + 300);
-      prevId = parsedNodeId;
-      prevHandle = 'next';
-      remaining = remaining.substring(consumed).trim();
-
-      const followerResult = parseStrictFollowers(remaining, parsedNodeId, currentY, state, type);
-      if (followerResult) {
-        currentY = followerResult.currentY;
-        prevId = followerResult.prevId;
-        prevHandle = followerResult.prevHandle;
-        remaining = followerResult.remaining;
-      }
+      parseBlock(body, id, bodyHandleOf(type), state);
+      currentY = Math.max(state.currentY + ROW_HEIGHT, currentY + 2 * ROW_HEIGHT);
+      consume(consumed + (tail?.consumed ?? 0));
+      readFollowers(type);
       continue;
     }
 
-    // 2. Control structures WITHOUT braces (single statement body)
-    const singleControlMatch = matchControlHeader(remaining);
-    if (singleControlMatch) {
-      const { type, data, consumed: headerConsumed } = singleControlMatch;
-      let cursor = headerConsumed;
-      while (cursor < remaining.length && /\s/.test(remaining[cursor])) cursor++;
+    // 4. Control structures WITHOUT braces (single statement body)
+    const header = matchControlHeader(remaining);
+    const bodyEnd = header ? statementEnd(remaining, header.consumed) : -1;
+    if (header && bodyEnd !== -1) {
+      const { type } = header;
+      const tail = consumeTailSyntax(remaining.slice(bodyEnd), type);
+      addNode(nodeId, type, parsedFieldData(type, { ...header.data, ...tail?.data }));
 
-      if (remaining[cursor] === '{') {
-        const parsedNodeId = type === 'main' ? 'main' : nodeId;
-        const bracedBody = consumeBracedBlock(remaining, cursor + 1);
-        consumed = bracedBody.consumed;
+      state.currentY = currentY;
+      parseBlock(remaining.slice(header.consumed, bodyEnd), nodeId, bodyHandleOf(type), state);
+      currentY = Math.max(state.currentY, currentY + 2 * ROW_HEIGHT);
+      consume(bodyEnd + (tail?.consumed ?? 0));
+      readFollowers(type);
+      continue;
+    }
 
-        const tailResult = consumeTailSyntax(remaining.substring(consumed), NODE_REGISTRY[type].tailSyntax);
-        const mergedData = tailResult ? { ...data, ...tailResult.data } : data;
-        if (tailResult) {
-          consumed += tailResult.consumed;
-        }
-
-        state.nodes.push({
-          id: parsedNodeId,
-          type,
-          position: { x: 250, y: currentY },
-          data: {
-            label: NODE_REGISTRY[type].label,
-            type,
-            ...NODE_REGISTRY[type].defaultData,
-            ...mergedData
-          }
-        });
-
-        connectToPrevious(parsedNodeId, type);
-
-        state.currentY = currentY;
-        parseBlock(bracedBody.body, parsedNodeId, resolveParserBodyHandle(type), state);
-
-        currentY = Math.max(state.currentY + 150, currentY + 300);
-        prevId = parsedNodeId;
-        prevHandle = 'next';
-        remaining = remaining.substring(consumed).trim();
-
-        const followerResult = parseStrictFollowers(remaining, parsedNodeId, currentY, state, type);
-        if (followerResult) {
-          currentY = followerResult.currentY;
-          prevId = followerResult.prevId;
-          prevHandle = followerResult.prevHandle;
-          remaining = followerResult.remaining;
-        }
-        continue;
-      } else {
-        const bodyResult = consumeSingleStatementBody(remaining, cursor);
-        if (!bodyResult) {
-          continue;
-        }
-        consumed = bodyResult.consumed;
-
-        state.nodes.push({
-          id: nodeId,
-          type: type,
-          position: { x: 250, y: currentY },
-          data: { 
-            label: NODE_REGISTRY[type].label,
-            type: type,
-            ...NODE_REGISTRY[type].defaultData,
-            ...data
-          }
-        });
-
-        connectToPrevious(nodeId, type);
-
-        const savedY = state.currentY;
-        state.currentY = currentY;
-        parseBlock(bodyResult.body, nodeId, resolveParserBodyHandle(type), state);
-        state.currentY = Math.max(state.currentY, savedY);
-
-        currentY += 300;
-        prevId = nodeId;
-        prevHandle = 'next';
-        remaining = remaining.substring(consumed).trim();
-
-        const followerResult = parseStrictFollowers(remaining, nodeId, currentY, state, type);
-        if (followerResult) {
-          currentY = followerResult.currentY;
-          prevId = followerResult.prevId;
-          prevHandle = followerResult.prevHandle;
-          remaining = followerResult.remaining;
-        }
+    // 5. A line whose `;` was forgotten: read it on its own, so it doesn't swallow the next statement.
+    const unterminated = lineWithoutSemicolon(remaining);
+    if (unterminated) {
+      const { type, data } = readStatement(unterminated.statement);
+      if (type !== 'literal' && !NODE_REGISTRY[type].body) {
+        addNode(nodeId, type, data);
+        currentY += ROW_HEIGHT;
+        consume(unterminated.consumed);
         continue;
       }
     }
 
-    // 3. Per-line statement fast path
-    const lineStatement = consumeSingleLineStatement(remaining);
-    if (lineStatement) {
-      const node = createNodeFromStatement(lineStatement.statement, nodeId, currentY);
-      const nodeType = node ? (node.data as { type?: string }).type || node.type : undefined;
-      if (node && nodeType && nodeType !== 'literal' && !NODE_REGISTRY[nodeType]?.body && !isLabelSyntaxType(nodeType)) {
-        state.nodes.push(node);
-        connectToPrevious(nodeId, nodeType);
-        prevId = nodeId;
-        prevHandle = 'next';
-        currentY += 150;
-        remaining = remaining.substring(lineStatement.consumed).trim();
-        continue;
-      }
-    }
+    const semicolon = findStatementEnd(remaining);
 
-    // 4. Generic statement scan
-    const semiIdx = findStatementEnd(remaining);
-
-    // A block header no node understands (e.g. an unusual function signature) is kept whole as raw
+    // 6. A block header no node understands (e.g. an unusual function signature) is kept whole as raw
     // text. Scanning to the next `;` instead would cut through its body and lose all code after it.
-    const braceIdx = remaining.indexOf('{');
-    if (braceIdx !== -1 && (semiIdx === -1 || braceIdx < semiIdx) && remaining.slice(0, braceIdx).trimEnd().endsWith(')')) {
-      const block = consumeBracedBlock(remaining, braceIdx + 1);
-      const rawText = remaining.substring(0, block.consumed).trim();
-      state.nodes.push({
-        id: nodeId,
-        type: 'literal',
-        position: { x: 250, y: currentY },
-        data: { label: NODE_REGISTRY.literal.label, type: 'literal', value: rawText },
-      });
-      connectToPrevious(nodeId, 'literal');
-      prevId = nodeId;
-      prevHandle = 'next';
-      currentY += 150;
-      remaining = remaining.substring(block.consumed).trim();
+    const brace = scan(remaining, 0, (ch, _i, depth) => ch === '{' && depth === 1); // not one inside text or (...)
+    if (brace !== -1 && (semicolon === -1 || brace < semicolon) && remaining.slice(0, brace).trimEnd().endsWith(')')
+      && matchingClose(remaining, brace) !== -1) {
+      const { consumed } = consumeBracedBlock(remaining, brace + 1);
+      addNode(nodeId, 'literal', { value: remaining.slice(0, consumed).trim() });
+      currentY += ROW_HEIGHT;
+      consume(consumed);
       continue;
     }
 
-    if (semiIdx !== -1) {
-      const statement = remaining.substring(0, semiIdx).trim();
-      consumed = semiIdx + 1;
-
-      const node = createNodeFromStatement(statement, nodeId, currentY);
-      if (node) {
-        state.nodes.push(node);
-        connectToPrevious(nodeId, node.type as string);
-        prevId = nodeId;
-        prevHandle = 'next';
-        currentY += 150;
-      }
-      
-      remaining = remaining.substring(consumed).trim();
-      continue;
+    // 7. Any other statement. Code that never ends in a `;` (still being written) is kept as raw
+    // text, not dropped.
+    const end = semicolon === -1 ? remaining.length : semicolon;
+    const statement = remaining.slice(0, end).trim();
+    if (semicolon !== -1 || !/^[})\]\s]*$/.test(statement)) {
+      const { type, data } = readStatement(statement);
+      addNode(nodeId, type, data);
+      currentY += ROW_HEIGHT;
     }
-
-    break;
+    consume(end + 1);
   }
 
   state.currentY = currentY;
-  return currentY;
 }
 
-function matchSyntax(stmt: string): { type: string, data: any } | null {
-  let best: { type: string, data: any, score: number } | null = null;
+/** Reads the nodes that may only follow the previous one (Else after If, Case after Case...). */
+function parseStrictFollowers(
+  remaining: string,
+  prevId: string,
+  currentY: number,
+  state: ParserState,
+  prevType: string,
+): { currentY: number, prevId: string, remaining: string } | null {
+  const followerTypes = getStrictFollowerTypes(prevType);
+  const follower = followerTypes.length ? matchControlHeader(remaining, followerTypes) : null;
+  if (!follower) return null;
+  const { type } = follower;
 
-  for (const [type, item] of Object.entries(NODE_REGISTRY)) {
-    if (!item.syntax) continue;
-    const syntaxes = Array.isArray(item.syntax) ? item.syntax : [item.syntax];
-    for (const syntax of syntaxes) {
-      const result = matchTemplate(stmt, syntax);
-      if (result) {
-        if (!isValidNodeMatch(type, result)) {
-          continue;
-        }
-        const score = scoreMatch(syntax, result) + scoreNodeSpecificity(type, result);
-        if (!best || score > best.score) {
-          best = { type, data: result, score };
-        }
-      }
-    }
+  let body: string;
+  let consumed: number;
+  if (isLabelSyntaxType(type)) {
+    ({ body, consumed } = consumeLabelBody(remaining, follower.consumed, type));
+  } else {
+    consumed = statementEnd(remaining, follower.consumed);
+    if (consumed === -1) return null;
+    body = remaining.slice(follower.consumed, consumed).trim();
+    if (body.startsWith('{')) body = body.slice(1, -1).trim();
   }
 
-  return best ? { type: best.type, data: best.data } : null;
+  const nodeId = `node-${state.nodeCount++}`;
+  state.nodes.push(makeNode(nodeId, type, currentY, parsedFieldData(type, follower.data)));
+  state.edges.push(makeEdge(prevId, nodeId, 'next'));
+  if (body) parseBlock(body, nodeId, bodyHandleOf(type), state);
+
+  const next = {
+    currentY: Math.max(state.currentY, currentY) + ROW_HEIGHT,
+    prevId: nodeId,
+    remaining: remaining.slice(consumed).trim(),
+  };
+  return parseStrictFollowers(next.remaining, nodeId, next.currentY, state, type) ?? next;
 }
 
-function matchBlockStart(remaining: string): { type: string, data: any, consumed: number } | null {
-  let best: { type: string, data: any, consumed: number, score: number } | null = null;
+const getStrictFollowerTypes = (prevType: string): string[] =>
+  Object.entries(NODE_REGISTRY).filter(([, item]) => item.strictPrev?.includes(prevType)).map(([type]) => type);
 
-  for (const [type, item] of Object.entries(NODE_REGISTRY)) {
-    if (!item.syntax) continue;
-    const syntaxes = Array.isArray(item.syntax) ? item.syntax : [item.syntax];
-    for (const syntax of syntaxes) {
-      if (!syntax.endsWith('{') && !syntax.endsWith(':')) continue;
-      const result = matchTemplateStart(remaining, syntax);
-      if (result) {
-        if (!isValidNodeMatch(type, result.data)) {
-          continue;
-        }
-        const score = scoreMatch(syntax, result.data);
-        if (!best || score > best.score) {
-          best = { type, data: result.data, consumed: result.consumed, score };
-        }
-      }
-    }
-  }
-
-  return best ? { type: best.type, data: best.data, consumed: best.consumed } : null;
-}
-
-function matchTemplateStart(str: string, template: string) {
-  const { regex, keys } = prepareRegex(template, true);
-  const trimmedStart = str.trimStart();
-  const leadingTrim = str.length - trimmedStart.length;
-
-  try {
-    const match = trimmedStart.match(regex);
-    if (match) {
-      const data = buildTemplateData(keys, match);
-
-      return { data, consumed: leadingTrim + match[0].length };
-    }
-  } catch (e) {}
-  return null;
-}
-
-function matchTemplate(str: string, template: string) {
-  const normalizedStr = str.trim();
-  const { regex, keys } = prepareRegex(template, false);
-
-  try {
-    const match = normalizedStr.match(regex);
-    if (match) {
-      return buildTemplateData(keys, match);
-    }
-  } catch (e) {
-    console.error("Regex error for template:", template, e);
+// ---------------------------------------------------------------------------
+// Preprocessor lines
+// ---------------------------------------------------------------------------
+/** The text from an #if/#ifdef/#ifndef at the start up to its #endif; null when it isn't one or has no #endif. */
+function consumeConditional(code: string): string | null {
+  if (!/^#\s*if/.test(code)) return null;
+  let depth = 0;
+  for (const m of code.matchAll(/^[ \t]*#\s*(if|endif)[^\n]*/gm)) {
+    depth += m[1] === 'if' ? 1 : -1;
+    if (depth === 0) return code.slice(0, m.index + m[0].length).trimEnd();
   }
   return null;
-}
-
-function buildTemplateData(keys: string[], match: RegExpMatchArray): Record<string, string> {
-  const data: Record<string, string> = {};
-  keys.forEach((key, i) => {
-    data[key] = (match[i + 1] || '').trim();
-  });
-
-  // Placeholders match lazily, so `static int f(...)` or `unsigned int x` split after the first word.
-  // Move a declared name's extra leading words into its type to keep qualifiers and a valid name.
-  if (data.varType !== undefined && /\s/.test(data.varName || '')) {
-    const parts = data.varName.split(/\s+/);
-    let name = parts.pop()!;
-    while (parts.length && /^\*+$/.test(parts[parts.length - 1])) name = parts.pop() + name;
-    if (parts.length) {
-      data.varType = `${data.varType} ${parts.join(' ')}`;
-      data.varName = name;
-    }
-  }
-  return data;
-}
-
-// Templates are fixed per registry entry, so compiled patterns can be reused across statements.
-const preparedRegexCache = new Map<string, { regex: RegExp; keys: string[] }>();
-
-function prepareRegex(template: string, isStart: boolean) {
-  const cacheKey = `${isStart ? 'start' : 'full'}:${template}`;
-  const cached = preparedRegexCache.get(cacheKey);
-  if (cached) return cached;
-  const prepared = buildRegex(template, isStart);
-  preparedRegexCache.set(cacheKey, prepared);
-  return prepared;
-}
-
-function buildRegex(template: string, isStart: boolean) {
-  let t = template.replace(/\s+/g, ' ').trim();
-  
-  const keys: string[] = [];
-  t = t.replace(/\{\{(.*?)\}\}/g, (_, key) => {
-    keys.push(key);
-    return `__PH${keys.length - 1}__`;
-  });
-
-  // Normalize spaces around punctuation delimiters so compact forms like if(x){ and }else{ match.
-  // Run after placeholder extraction so braces in placeholders do not collapse semantic spaces.
-  t = t.replace(/\s*([()\[\],;=:{}+\-*\/%<>!&|#])\s*/g, '$1');
-
-  // 1. Escape all special regex characters
-  let regexStr = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-  // 2. Replace delimiters (escaped or plain) with \s*DELIM\s*
-  // Delimiters: ()[],;=:{}+-*/%<>!&|#
-  const delimiters = /\\?([()\[\],;=:{}+\-*\/%<>!&|#])/g;
-  regexStr = regexStr.replace(delimiters, '\\s*\\$1\\s*');
-
-  // 3. Replace remaining literal spaces with \s+ to preserve required token boundaries.
-  regexStr = regexStr.replace(/ /g, '\\s+');
-  
-  // 4. Restore placeholders
-  regexStr = regexStr.replace(/__PH\d+__/g, '([\\s\\S]+?)');
-
-  // 5. Clean up multiple \s*
-  regexStr = regexStr.replace(/(\\s\*)+/g, '\\s*');
-  
-  return { regex: new RegExp(isStart ? `^${regexStr}` : `^${regexStr}$`), keys };
-}
-
-function scoreMatch(template: string, data: Record<string, string>): number {
-  const placeholderCount = (template.match(/\{\{.*?\}\}/g) || []).length;
-  const literalWeight = template.replace(/\{\{.*?\}\}/g, '').replace(/\s+/g, '').length;
-  const capturedChars = Object.values(data).reduce((acc, val) => acc + (val ? val.length : 0), 0);
-  return literalWeight * 10 + capturedChars + placeholderCount * 3;
-}
-
-function isValidNodeMatch(type: string, data: Record<string, string>): boolean {
-  const item = NODE_REGISTRY[type];
-  if (!item) return false;
-
-  const fields = item.fields || [];
-  const hasTypeSelector = fields.some((field) => field.type === 'type-selector');
-
-  for (const [key, raw] of Object.entries(data)) {
-    const value = String(raw || '').trim();
-    if (!value) return false;
-
-    if (key.toLowerCase().includes('params') && !isLikelyParameterList(value)) {
-      return false;
-    }
-
-    const field = fields.find((f) => f.key === key);
-    if (!field) continue;
-
-    if (field.type === 'type-selector' && !isLikelyTypeSelectorValue(value)) {
-      return false;
-    }
-
-    if (key === 'operator' && !isLikelyCompoundAssignmentOperator(value)) {
-      return false;
-    }
-
-    // For declaration-like nodes (those exposing a type selector), name fields should be plain
-    // identifiers, optionally prefixed with `*` for pointers (`int *p`, `int *makeRange(...)`).
-    if (hasTypeSelector && key.toLowerCase().includes('name') && !isLikelyIdentifier(value.replace(/^(\*\s*)+/, ''))) {
-      return false;
-    }
-  }
-
-  return true;
 }
 
 // Reads one preprocessor line, joining backslash-continued lines.
@@ -497,175 +304,69 @@ function consumeDirectiveLine(remaining: string): { text: string, consumed: numb
   return { text: remaining.substring(0, end).replace(/\\\s*\n/g, ' ').trim(), consumed: end };
 }
 
-// `#include <...>` goes through the registry syntax; `#define NAME value` and
-// `#define NAME(args) body` become Define nodes. Other directives return null.
-function createDirectiveNode(text: string, id: string, y: number): Node | null {
+/** `#include <...>` goes through the registry syntax; `#define NAME value` and
+ *  `#define NAME(args) body` become Define nodes. Other directives return null. */
+function readDirective(rawText: string): { type: string; data: Record<string, unknown> } | null {
+  // Trailing comments on a directive are dropped.
+  const text = rawText.replace(/\s*(\/\/[^\n]*|\/\*.*?\*\/)\s*$/, '').trim();
   const define = text.match(/^#\s*define\s+([A-Za-z_]\w*(?:\([^)]*\))?)\s*([\s\S]*)$/);
-  if (define) {
-    return {
-      id,
-      type: 'define',
-      position: { x: 250, y },
-      data: { label: NODE_REGISTRY.define.label, type: 'define', macroName: define[1], value: define[2].trim() },
-    };
+  if (define) return { type: 'define', data: { macroName: define[1], value: define[2].trim() } };
+  return /^#\s*include\b/.test(text) ? readStatement(text) : null;
+}
+
+// ---------------------------------------------------------------------------
+// Where statements and blocks end
+// ---------------------------------------------------------------------------
+/** Where the one statement starting at `start` ends (a block, a whole if/else or loop, or up to its `;`); -1 = unfinished. */
+function statementEnd(code: string, start: number): number {
+  const at = start + code.slice(start).search(/\S|$/);
+  const rest = code.slice(at);
+  const marker = rest.match(COMMENT_MARKER_AT_START);
+  if (marker) return statementEnd(code, at + marker[0].length);
+  const closeOf = (open: number) => (open === -1 ? -1 : matchingClose(code, open));
+
+  if (rest.startsWith('{')) {
+    const close = closeOf(at);
+    return close === -1 ? -1 : close + 1;
   }
-  return /^#\s*include\b/.test(text) ? createNodeFromStatement(text, id, y) : null;
-}
-
-function isLikelyIdentifier(value: string): boolean {
-  return /^[A-Za-z_]\w*$/.test(value.trim());
-}
-
-function isLikelyTypeSelectorValue(value: string): boolean {
-  const v = value.trim();
-  if (!v) return false;
-  if (!/[A-Za-z_]/.test(v)) return false;
-  return /^[A-Za-z0-9_\s*]+$/.test(v);
-}
-
-function isLikelyParameterList(value: string): boolean {
-  const v = value.trim();
-  if (!v) return true;
-  return !/[{};]/.test(v);
-}
-
-function isLikelyCompoundAssignmentOperator(value: string): boolean {
-  return ['+', '-', '*', '/', '%'].includes(value.trim());
-}
-
-function scoreNodeSpecificity(type: string, data: Record<string, string>): number {
-  const item = NODE_REGISTRY[type];
-  if (!item) return 0;
-
-  const fields = item.fields || [];
-  const hasTypeSelector = fields.some((field) => field.type === 'type-selector');
-  let bonus = 0;
-
-  for (const [key, raw] of Object.entries(data)) {
-    const value = String(raw || '').trim();
-    if (!value) continue;
-
-    if (key.toLowerCase().includes('name')) {
-      if (containsWhitespace(value)) {
-        bonus += hasTypeSelector ? 8 : -12;
-      } else if (isLikelyIdentifier(value)) {
-        bonus += 4;
-      }
-    }
-
-    if (key.toLowerCase().includes('type') && hasTypeSelector && isLikelyTypeSelectorValue(value)) {
-      bonus += 6;
-    }
+  if (/^(if|for|while|switch)\b/.test(rest)) {
+    const close = closeOf(code.indexOf('(', at));
+    const end = close === -1 ? -1 : statementEnd(code, close + 1);
+    const otherwise = end !== -1 && rest.startsWith('if') ? code.slice(end).match(/^\s*else\b/) : null;
+    return otherwise ? statementEnd(code, end + otherwise[0].length) : end;
   }
-
-  return bonus;
+  // do ... while (condition); ends at the `;` after its body.
+  const from = /^do\b/.test(rest) ? statementEnd(code, at + 2) : at;
+  const semicolon = from === -1 ? -1 : findStatementEnd(code.slice(from));
+  return semicolon === -1 ? -1 : from + semicolon + 1;
 }
 
-function containsWhitespace(value: string): boolean {
-  return /\s/.test(value);
+/** The first line, when it reads as a whole statement that only lacks its `;`. */
+function lineWithoutSemicolon(remaining: string): { statement: string, consumed: number } | null {
+  const newline = remaining.indexOf('\n');
+  const consumed = newline === -1 ? remaining.length : newline + 1;
+  const line = remaining.slice(0, consumed).trim();
+  // An operator or comma at the break means the statement goes on (int x = a +⏎ b;).
+  const goesOn = /[+\-*/%=<>&|,?:.]$/.test(line) || /^\s*[+\-*/%=<>&|,?:.]/.test(remaining.slice(consumed));
+  return findStatementEnd(line) !== -1 || goesOn || !isBalanced(line) ? null : { statement: line, consumed };
 }
 
-function normalizeHeaderSyntax(syntax: string): string {
-  let normalized = syntax.trim().replace(/^}\s*/, '');
-  if (normalized.endsWith('{')) {
-    normalized = normalized.slice(0, -1).trimEnd();
-  }
-  return normalized;
+/** The body of the block whose `{` is just before `startIdx`. An unclosed block runs to the end. */
+function consumeBracedBlock(remaining: string, startIdx: number) {
+  const close = matchingClose(remaining, remaining.lastIndexOf('{', startIdx - 1));
+  const end = close === -1 ? remaining.length : close;
+  return { body: remaining.substring(startIdx, end).trim(), consumed: Math.min(end + 1, remaining.length) };
 }
 
-function matchControlHeader(
-  remaining: string,
-  includeTypes?: string[]
-): { type: string, data: Record<string, string>, consumed: number } | null {
-  let best: { type: string, data: Record<string, string>, consumed: number, score: number } | null = null;
-
-  const includeSet = includeTypes ? new Set(includeTypes) : null;
-
-  for (const [type, item] of Object.entries(NODE_REGISTRY)) {
-    if (!item.syntax || !item.body) continue;
-    if (includeSet && !includeSet.has(type)) continue;
-    if (!includeSet && item.strictPrev && item.strictPrev.length > 0) continue;
-
-    const syntaxes = Array.isArray(item.syntax) ? item.syntax : [item.syntax];
-    for (const syntax of syntaxes) {
-      if (!syntax.endsWith('{') && !syntax.endsWith(':')) continue;
-
-      const headerSyntax = normalizeHeaderSyntax(syntax);
-      if (!headerSyntax) continue;
-
-      const result = matchTemplateStart(remaining, headerSyntax);
-      if (!result) continue;
-      if (!isValidNodeMatch(type, result.data)) continue;
-
-      const score = scoreMatch(headerSyntax, result.data);
-      if (!best || score > best.score) {
-        best = { type, data: result.data, consumed: result.consumed, score };
-      }
-    }
-  }
-
-  return best ? { type: best.type, data: best.data, consumed: best.consumed } : null;
+/** What follows a block as part of it: the `while (...);` of a do-while. */
+function consumeTailSyntax(code: string, type: string) {
+  const { tailSyntax } = NODE_REGISTRY[type];
+  return tailSyntax ? matchTemplateStart(code, tailSyntax) : null;
 }
 
-function consumeSingleStatementBody(remaining: string, startIdx: number): { body: string, consumed: number } | null {
-  const statementEnd = findStatementEnd(remaining.substring(startIdx));
-  if (statementEnd === -1) return null;
-  return {
-    body: remaining.substring(startIdx, startIdx + statementEnd + 1).trim(),
-    consumed: startIdx + statementEnd + 1
-  };
-}
+const isLabelSyntaxType = (type: string) => syntaxesOf(NODE_REGISTRY[type]).some(syntax => syntax.trim().endsWith(':'));
 
-function consumeSingleLineStatement(remaining: string): { statement: string, consumed: number } | null {
-  const trimmedStart = remaining.trimStart();
-  const leadingTrim = remaining.length - trimmedStart.length;
-  const newlineIdx = trimmedStart.indexOf('\n');
-  if (newlineIdx === -1) {
-    const lastLine = trimmedStart.trim();
-    if (!lastLine) return null;
-    if (lastLine.endsWith(';')) {
-      const endIdx = findStatementEnd(lastLine);
-      if (endIdx !== lastLine.length - 1) return null;
-      return {
-        statement: lastLine.slice(0, -1).trim(),
-        consumed: remaining.length
-      };
-    }
-    if (lastLine.includes(';') || /[{}:]/.test(lastLine)) {
-      return null;
-    }
-    return {
-      statement: lastLine,
-      consumed: remaining.length
-    };
-  }
-
-  const rawLine = trimmedStart.substring(0, newlineIdx).trim();
-  if (!rawLine) return null;
-
-  return {
-    statement: rawLine.endsWith(';') ? rawLine.slice(0, -1).trim() : rawLine,
-    consumed: leadingTrim + newlineIdx + 1
-  };
-}
-
-function resolveParserBodyHandle(type: string): 'body' | 'next' {
-  return NODE_REGISTRY[type].parserBodyHandle || 'body';
-}
-
-function getStrictFollowerTypes(prevType: string): string[] {
-  return Object.entries(NODE_REGISTRY)
-    .filter(([, item]) => (item.strictPrev || []).includes(prevType))
-    .map(([type]) => type);
-}
-
-function isLabelSyntaxType(type: string): boolean {
-  const item = NODE_REGISTRY[type];
-  if (!item?.syntax) return false;
-  const syntaxes = Array.isArray(item.syntax) ? item.syntax : [item.syntax];
-  return syntaxes.some((syntax) => syntax.trim().endsWith(':'));
-}
-
+/** A label's body runs up to the next label of the same switch, or to the end. */
 function consumeLabelBody(remaining: string, startIdx: number, currentType: string): { body: string, consumed: number } {
   const afterLabel = remaining.substring(startIdx);
   const nextLabelTypes = getStrictFollowerTypes(currentType).filter(isLabelSyntaxType);
@@ -685,222 +386,7 @@ function consumeLabelBody(remaining: string, startIdx: number, currentType: stri
 }
 
 function findNextFollowerHeaderOffset(code: string, followerTypes: string[]): number {
-  let depthParen = 0;
-  let depthBracket = 0;
-  let depthBrace = 0;
-  let inString = false;
-  let quote = '';
-
-  for (let i = 0; i < code.length; i++) {
-    const ch = code[i];
-    const prev = i > 0 ? code[i - 1] : '';
-
-    if (inString) {
-      if (ch === quote && prev !== '\\') {
-        inString = false;
-      }
-      continue;
-    }
-
-    if (ch === '"' || ch === '\'') {
-      inString = true;
-      quote = ch;
-      continue;
-    }
-
-    if (ch === '(') depthParen++;
-    else if (ch === ')') depthParen = Math.max(0, depthParen - 1);
-    else if (ch === '[') depthBracket++;
-    else if (ch === ']') depthBracket = Math.max(0, depthBracket - 1);
-    else if (ch === '{') depthBrace++;
-    else if (ch === '}') depthBrace = Math.max(0, depthBrace - 1);
-
-    if (depthParen !== 0 || depthBracket !== 0 || depthBrace !== 0) {
-      continue;
-    }
-
-    if (i > 0 && code[i - 1] !== '\n') {
-      continue;
-    }
-
-    const follower = matchControlHeader(code.substring(i), followerTypes);
-    if (follower) {
-      return i;
-    }
-  }
-
-  return -1;
+  // A label starts a line or follows a finished statement (case 1: x = 1; break; case 2: ...).
+  return findAtTopLevel(code, (_, i) => /(^|[\n;}:])\s*$/.test(code.slice(Math.max(0, i - 80), i))
+    && /\w/.test(code[i]) && matchControlHeader(code.substring(i), followerTypes) !== null);
 }
-
-function consumeTailSyntax(
-  remaining: string,
-  tailSyntax?: string
-): { consumed: number, data: Record<string, string> } | null {
-  if (!tailSyntax) return null;
-  const matched = matchTemplateStart(remaining, tailSyntax);
-  if (!matched) return null;
-  return {
-    consumed: matched.consumed,
-    data: matched.data
-  };
-}
-
-function parseStrictFollowers(
-  remaining: string,
-  prevNodeId: string,
-  currentY: number,
-  state: ParserState,
-  prevType: string
-): { currentY: number, prevId: string, prevHandle: 'next', remaining: string } | null {
-  const followerTypes = Object.entries(NODE_REGISTRY)
-    .filter(([, item]) => (item.strictPrev || []).includes(prevType))
-    .map(([type]) => type);
-
-  if (!followerTypes.length) return null;
-
-  const follower = matchControlHeader(remaining, followerTypes);
-  if (!follower) return null;
-
-  let cursor = follower.consumed;
-  while (cursor < remaining.length && /\s/.test(remaining[cursor])) cursor++;
-
-  let body = '';
-  let consumed = cursor;
-  if (NODE_REGISTRY[follower.type].body) {
-    if (isLabelSyntaxType(follower.type)) {
-      const labelBody = consumeLabelBody(remaining, cursor, follower.type);
-      body = labelBody.body;
-      consumed = labelBody.consumed;
-    } else if (remaining[cursor] === '{') {
-      const block = consumeBracedBlock(remaining, cursor + 1);
-      body = block.body;
-      consumed = block.consumed;
-    } else {
-      const singleStatement = consumeSingleStatementBody(remaining, cursor);
-      if (!singleStatement) return null;
-      body = singleStatement.body;
-      consumed = singleStatement.consumed;
-    }
-  }
-
-  const nodeId = `node-${state.nodeCount++}`;
-  state.nodes.push({
-    id: nodeId,
-    type: follower.type,
-    position: { x: 250, y: currentY },
-    data: {
-      label: NODE_REGISTRY[follower.type].label,
-      type: follower.type,
-      ...NODE_REGISTRY[follower.type].defaultData,
-      ...follower.data
-    }
-  });
-
-  state.edges.push({ id: `e-${prevNodeId}-${nodeId}`, source: prevNodeId, target: nodeId, sourceHandle: 'next', targetHandle: 'prev' });
-
-  if (body) {
-    parseBlock(body, nodeId, resolveParserBodyHandle(follower.type), state);
-  }
-
-  let nextCurrentY = Math.max(state.currentY + 150, currentY + 150);
-  let nextPrevId = nodeId;
-  let nextRemaining = remaining.substring(consumed).trim();
-
-  const chained = parseStrictFollowers(nextRemaining, nodeId, nextCurrentY, state, follower.type);
-  if (chained) {
-    nextCurrentY = chained.currentY;
-    nextPrevId = chained.prevId;
-    nextRemaining = chained.remaining;
-  }
-
-  return {
-    currentY: nextCurrentY,
-    prevId: nextPrevId,
-    prevHandle: 'next',
-    remaining: nextRemaining
-  };
-}
-
-function consumeBracedBlock(remaining: string, startIdx: number) {
-  let braceCount = 1;
-  let endIdx = startIdx;
-  while (braceCount > 0 && endIdx < remaining.length) {
-    if (remaining[endIdx] === '{') braceCount++;
-    if (remaining[endIdx] === '}') braceCount--;
-    endIdx++;
-  }
-  return {
-    body: remaining.substring(startIdx, endIdx - 1).trim(),
-    consumed: endIdx
-  };
-}
-
-function createNodeFromStatement(stmt: string, id: string, y: number): Node | null {
-  const matchedNoSemi = matchSyntax(stmt);
-  const matched = matchSyntax(stmt + ';'); // Fallback for semicolon-oriented templates
-
-  const finalMatch = matchedNoSemi || matched;
-
-  if (finalMatch) {
-    const registryItem = NODE_REGISTRY[finalMatch.type];
-    return {
-      id,
-      type: finalMatch.type,
-      position: { x: 250, y },
-      data: { 
-        label: registryItem.label, 
-        type: finalMatch.type, 
-        ...registryItem.defaultData,
-        ...finalMatch.data 
-      }
-    };
-  }
-
-  // Fallback to literal so unmatched statements are preserved as raw executable lines
-  return {
-    id,
-    type: 'literal',
-    position: { x: 250, y },
-    data: { label: NODE_REGISTRY.literal.label, type: 'literal', ...NODE_REGISTRY.literal.defaultData, value: stmt }
-  };
-}
-
-function findStatementEnd(code: string): number {
-  let depthParen = 0;
-  let depthBracket = 0;
-  let depthBrace = 0;
-  let inString = false;
-  let quote = '';
-
-  for (let i = 0; i < code.length; i++) {
-    const ch = code[i];
-    const prev = i > 0 ? code[i - 1] : '';
-
-    if (inString) {
-      if (ch === quote && prev !== '\\') {
-        inString = false;
-      }
-      continue;
-    }
-
-    if (ch === '"' || ch === '\'') {
-      inString = true;
-      quote = ch;
-      continue;
-    }
-
-    if (ch === '(') depthParen++;
-    else if (ch === ')') depthParen = Math.max(0, depthParen - 1);
-    else if (ch === '[') depthBracket++;
-    else if (ch === ']') depthBracket = Math.max(0, depthBracket - 1);
-    else if (ch === '{') depthBrace++;
-    else if (ch === '}') depthBrace = Math.max(0, depthBrace - 1);
-
-    if (ch === ';' && depthParen === 0 && depthBracket === 0 && depthBrace === 0) {
-      return i;
-    }
-  }
-
-  return -1;
-}
-

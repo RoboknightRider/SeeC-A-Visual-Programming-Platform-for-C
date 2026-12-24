@@ -1,0 +1,38 @@
+{
+ "dev": {
+  "questions": 24,
+  "top1": 24,
+  "top2": 24,
+  "right_card_reaches_model": 23,
+  "answered_directly": 15,
+  "wrong_direct": 0,
+  "traps": 14,
+  "traps_answered": 0,
+  "median_ms": 1.38,
+  "max_ms": 3.34
+ },
+ "test": {
+  "questions": 34,
+  "top1": 29,
+  "top2": 33,
+  "right_card_reaches_model": 27,
+  "answered_directly": 11,
+  "wrong_direct": 0,
+  "traps": 20,
+  "traps_answered": 0,
+  "median_ms": 1.39,
+  "max_ms": 3.14
+ },
+ "app": {
+  "questions": 30,
+  "top1": 30,
+  "top2": 30,
+  "right_card_reaches_model": 26,
+  "answered_directly": 10,
+  "wrong_direct": 0,
+  "traps": 13,
+  "traps_answered": 0,
+  "median_ms": 0.59,
+  "max_ms": 2.09
+ }
+}

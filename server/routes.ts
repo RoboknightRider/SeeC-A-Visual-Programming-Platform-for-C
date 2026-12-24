@@ -1,0 +1,85 @@
+import fs from 'fs';
+import path from 'path';
+import type { Express, Request, Response } from 'express';
+import type { AIRequest } from '../src/shared/ai.ts';
+import { GEMINI_MODEL, askGemini, askLocalModel, createGeminiClient, parseAIRequest } from './aiProviders.ts';
+import { SESSION_FILES_DIR, executable } from './config.ts';
+import { llamaStatus } from './llamaServer.ts';
+import { errorText } from './log.ts';
+import { uniqueId } from './session.ts';
+import { compileC, getToolPath } from './toolchain.ts';
+
+export function registerRoutes(app: Express) {
+  const gemini = createGeminiClient();
+
+  app.get('/api/ai-status', (_req, res) => {
+    res.json({ geminiConfigured: gemini !== null, local: llamaStatus() });
+  });
+
+  app.post('/api/gemini', aiRoute(async (request, res) => {
+    if (!gemini) {
+      res.status(500).json({ error: 'GEMINI_API_KEY is not configured on the server.' });
+      return;
+    }
+    try {
+      res.json({ text: await askGemini(gemini, request) });
+    } catch (error) {
+      console.error('Gemini API Error:', error);
+      if ((error as { status?: unknown } | null)?.status === 404) {
+        res.status(404).json({ error: `Google no longer offers the model ${GEMINI_MODEL}; set SEEC_CLOUD_MODEL in .env to a current one` });
+        return;
+      }
+      res.status(502).json({ error: errorText(error).trim() || 'Error connecting to Gemini API.' });
+    }
+  }));
+
+  app.post('/api/local-ai', aiRoute(async (request, res) => {
+    try {
+      res.json({ text: await askLocalModel(request) });
+    } catch (error) {
+      console.error('Local AI Endpoint Error:', error);
+      res.status(503).json({ error: 'Local AI model server is offline or busy.' });
+    }
+  }));
+
+  app.post('/api/compile', compileOnly);
+}
+
+/** Checks the body before `answer` sees it. */
+const aiRoute = (answer: (request: AIRequest, res: Response) => Promise<void>) => async (req: Request, res: Response) => {
+  const request = parseAIRequest(req.body);
+  if ('error' in request) res.status(400).json({ error: request.error });
+  else await answer(request, res);
+};
+
+/** Whether the code compiles; the client asks before downloading it. */
+async function compileOnly(req: Request, res: Response) {
+  const code = req.body?.code;
+  if (typeof code !== 'string') {
+    res.status(400).json({ error: 'Missing or invalid `code` in request body.' });
+    return;
+  }
+  const gccPath = getToolPath('gcc');
+  if (!gccPath) {
+    res.status(500).json({ error: 'GCC not found on server.' });
+    return;
+  }
+
+  const dir = path.join(SESSION_FILES_DIR, 'exports');
+  const base = path.join(dir, uniqueId());
+  const source = `${base}.c`;
+  const exe = executable(base);
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(source, code);
+    const { ok, output, startError } = await compileC(gccPath, source, exe);
+    if (startError) res.status(500).json({ error: `Compiler spawn error: ${startError}` });
+    else res.json({ ok, output });
+  } catch (error) {
+    res.status(500).json({ error: `Failed to compile: ${errorText(error)}` });
+  } finally {
+    for (const file of [source, exe]) {
+      try { fs.rmSync(file, { force: true }); } catch { /* still in use: removeOldSessionFiles gets it later */ }
+    }
+  }
+}

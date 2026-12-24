@@ -1,0 +1,616 @@
+{
+  "generatedAt": "2026-12-23T09:21:37.464Z",
+  "levels": 28,
+  "starterDependencies": 102,
+  "results": {
+    "Alphabetical (reference)": {
+      "levels": 28,
+      "violations": 68,
+      "levelsAffected": 21,
+      "details": [
+        {
+          "level": "array",
+          "levelNumber": 1,
+          "uses": "include",
+          "taughtAt": 16
+        },
+        {
+          "level": "array",
+          "levelNumber": 1,
+          "uses": "main",
+          "taughtAt": 18
+        },
+        {
+          "level": "array",
+          "levelNumber": 1,
+          "uses": "printf",
+          "taughtAt": 21
+        },
+        {
+          "level": "array-access",
+          "levelNumber": 2,
+          "uses": "include",
+          "taughtAt": 16
+        },
+        {
+          "level": "array-access",
+          "levelNumber": 2,
+          "uses": "main",
+          "taughtAt": 18
+        },
+        {
+          "level": "array-access",
+          "levelNumber": 2,
+          "uses": "variable",
+          "taughtAt": 27
+        },
+        {
+          "level": "array-access",
+          "levelNumber": 2,
+          "uses": "printf",
+          "taughtAt": 21
+        },
+        {
+          "level": "assignment",
+          "levelNumber": 3,
+          "uses": "include",
+          "taughtAt": 16
+        },
+        {
+          "level": "assignment",
+          "levelNumber": 3,
+          "uses": "main",
+          "taughtAt": 18
+        },
+        {
+          "level": "assignment",
+          "levelNumber": 3,
+          "uses": "variable",
+          "taughtAt": 27
+        },
+        {
+          "level": "assignment",
+          "levelNumber": 3,
+          "uses": "printf",
+          "taughtAt": 21
+        },
+        {
+          "level": "break",
+          "levelNumber": 4,
+          "uses": "include",
+          "taughtAt": 16
+        },
+        {
+          "level": "break",
+          "levelNumber": 4,
+          "uses": "main",
+          "taughtAt": 18
+        },
+        {
+          "level": "break",
+          "levelNumber": 4,
+          "uses": "for",
+          "taughtAt": 12
+        },
+        {
+          "level": "break",
+          "levelNumber": 4,
+          "uses": "if",
+          "taughtAt": 15
+        },
+        {
+          "level": "break",
+          "levelNumber": 4,
+          "uses": "printf",
+          "taughtAt": 21
+        },
+        {
+          "level": "comment",
+          "levelNumber": 5,
+          "uses": "include",
+          "taughtAt": 16
+        },
+        {
+          "level": "comment",
+          "levelNumber": 5,
+          "uses": "main",
+          "taughtAt": 18
+        },
+        {
+          "level": "comment",
+          "levelNumber": 5,
+          "uses": "printf",
+          "taughtAt": 21
+        },
+        {
+          "level": "continue",
+          "levelNumber": 6,
+          "uses": "include",
+          "taughtAt": 16
+        },
+        {
+          "level": "continue",
+          "levelNumber": 6,
+          "uses": "main",
+          "taughtAt": 18
+        },
+        {
+          "level": "continue",
+          "levelNumber": 6,
+          "uses": "for",
+          "taughtAt": 12
+        },
+        {
+          "level": "continue",
+          "levelNumber": 6,
+          "uses": "if",
+          "taughtAt": 15
+        },
+        {
+          "level": "continue",
+          "levelNumber": 6,
+          "uses": "printf",
+          "taughtAt": 21
+        },
+        {
+          "level": "define",
+          "levelNumber": 7,
+          "uses": "include",
+          "taughtAt": 16
+        },
+        {
+          "level": "define",
+          "levelNumber": 7,
+          "uses": "main",
+          "taughtAt": 18
+        },
+        {
+          "level": "define",
+          "levelNumber": 7,
+          "uses": "variable",
+          "taughtAt": 27
+        },
+        {
+          "level": "define",
+          "levelNumber": 7,
+          "uses": "printf",
+          "taughtAt": 21
+        },
+        {
+          "level": "function-def",
+          "levelNumber": 8,
+          "uses": "include",
+          "taughtAt": 16
+        },
+        {
+          "level": "function-def",
+          "levelNumber": 8,
+          "uses": "main",
+          "taughtAt": 18
+        },
+        {
+          "level": "do-while",
+          "levelNumber": 9,
+          "uses": "include",
+          "taughtAt": 16
+        },
+        {
+          "level": "do-while",
+          "levelNumber": 9,
+          "uses": "main",
+          "taughtAt": 18
+        },
+        {
+          "level": "do-while",
+          "levelNumber": 9,
+          "uses": "variable",
+          "taughtAt": 27
+        },
+        {
+          "level": "do-while",
+          "levelNumber": 9,
+          "uses": "printf",
+          "taughtAt": 21
+        },
+        {
+          "level": "do-while",
+          "levelNumber": 9,
+          "uses": "arithmetic",
+          "taughtAt": 20
+        },
+        {
+          "level": "else",
+          "levelNumber": 10,
+          "uses": "include",
+          "taughtAt": 16
+        },
+        {
+          "level": "else",
+          "levelNumber": 10,
+          "uses": "main",
+          "taughtAt": 18
+        },
+        {
+          "level": "else",
+          "levelNumber": 10,
+          "uses": "variable",
+          "taughtAt": 27
+        },
+        {
+          "level": "else",
+          "levelNumber": 10,
+          "uses": "if",
+          "taughtAt": 15
+        },
+        {
+          "level": "else",
+          "levelNumber": 10,
+          "uses": "printf",
+          "taughtAt": 21
+        },
+        {
+          "level": "else",
+          "levelNumber": 10,
+          "uses": "else-if",
+          "taughtAt": 11
+        },
+        {
+          "level": "else-if",
+          "levelNumber": 11,
+          "uses": "include",
+          "taughtAt": 16
+        },
+        {
+          "level": "else-if",
+          "levelNumber": 11,
+          "uses": "main",
+          "taughtAt": 18
+        },
+        {
+          "level": "else-if",
+          "levelNumber": 11,
+          "uses": "variable",
+          "taughtAt": 27
+        },
+        {
+          "level": "else-if",
+          "levelNumber": 11,
+          "uses": "if",
+          "taughtAt": 15
+        },
+        {
+          "level": "else-if",
+          "levelNumber": 11,
+          "uses": "printf",
+          "taughtAt": 21
+        },
+        {
+          "level": "for",
+          "levelNumber": 12,
+          "uses": "include",
+          "taughtAt": 16
+        },
+        {
+          "level": "for",
+          "levelNumber": 12,
+          "uses": "main",
+          "taughtAt": 18
+        },
+        {
+          "level": "free",
+          "levelNumber": 13,
+          "uses": "include",
+          "taughtAt": 16
+        },
+        {
+          "level": "free",
+          "levelNumber": 13,
+          "uses": "main",
+          "taughtAt": 18
+        },
+        {
+          "level": "free",
+          "levelNumber": 13,
+          "uses": "malloc",
+          "taughtAt": 19
+        },
+        {
+          "level": "free",
+          "levelNumber": 13,
+          "uses": "printf",
+          "taughtAt": 21
+        },
+        {
+          "level": "globals",
+          "levelNumber": 14,
+          "uses": "include",
+          "taughtAt": 16
+        },
+        {
+          "level": "globals",
+          "levelNumber": 14,
+          "uses": "main",
+          "taughtAt": 18
+        },
+        {
+          "level": "globals",
+          "levelNumber": 14,
+          "uses": "printf",
+          "taughtAt": 21
+        },
+        {
+          "level": "if",
+          "levelNumber": 15,
+          "uses": "include",
+          "taughtAt": 16
+        },
+        {
+          "level": "if",
+          "levelNumber": 15,
+          "uses": "main",
+          "taughtAt": 18
+        },
+        {
+          "level": "if",
+          "levelNumber": 15,
+          "uses": "variable",
+          "taughtAt": 27
+        },
+        {
+          "level": "include",
+          "levelNumber": 16,
+          "uses": "main",
+          "taughtAt": 18
+        },
+        {
+          "level": "include",
+          "levelNumber": 16,
+          "uses": "printf",
+          "taughtAt": 21
+        },
+        {
+          "level": "literal",
+          "levelNumber": 17,
+          "uses": "main",
+          "taughtAt": 18
+        },
+        {
+          "level": "literal",
+          "levelNumber": 17,
+          "uses": "variable",
+          "taughtAt": 27
+        },
+        {
+          "level": "literal",
+          "levelNumber": 17,
+          "uses": "printf",
+          "taughtAt": 21
+        },
+        {
+          "level": "malloc",
+          "levelNumber": 19,
+          "uses": "printf",
+          "taughtAt": 21
+        },
+        {
+          "level": "arithmetic",
+          "levelNumber": 20,
+          "uses": "variable",
+          "taughtAt": 27
+        },
+        {
+          "level": "arithmetic",
+          "levelNumber": 20,
+          "uses": "printf",
+          "taughtAt": 21
+        },
+        {
+          "level": "scanf",
+          "levelNumber": 24,
+          "uses": "variable",
+          "taughtAt": 27
+        },
+        {
+          "level": "switch",
+          "levelNumber": 26,
+          "uses": "variable",
+          "taughtAt": 27
+        }
+      ]
+    },
+    "Palette-category order": {
+      "levels": 28,
+      "violations": 21,
+      "levelsAffected": 18,
+      "details": [
+        {
+          "level": "include",
+          "levelNumber": 1,
+          "uses": "main",
+          "taughtAt": 3
+        },
+        {
+          "level": "include",
+          "levelNumber": 1,
+          "uses": "printf",
+          "taughtAt": 23
+        },
+        {
+          "level": "define",
+          "levelNumber": 2,
+          "uses": "main",
+          "taughtAt": 3
+        },
+        {
+          "level": "define",
+          "levelNumber": 2,
+          "uses": "variable",
+          "taughtAt": 8
+        },
+        {
+          "level": "define",
+          "levelNumber": 2,
+          "uses": "printf",
+          "taughtAt": 23
+        },
+        {
+          "level": "globals",
+          "levelNumber": 4,
+          "uses": "printf",
+          "taughtAt": 23
+        },
+        {
+          "level": "struct",
+          "levelNumber": 6,
+          "uses": "printf",
+          "taughtAt": 23
+        },
+        {
+          "level": "comment",
+          "levelNumber": 7,
+          "uses": "printf",
+          "taughtAt": 23
+        },
+        {
+          "level": "variable",
+          "levelNumber": 8,
+          "uses": "printf",
+          "taughtAt": 23
+        },
+        {
+          "level": "array",
+          "levelNumber": 9,
+          "uses": "printf",
+          "taughtAt": 23
+        },
+        {
+          "level": "array-access",
+          "levelNumber": 10,
+          "uses": "printf",
+          "taughtAt": 23
+        },
+        {
+          "level": "assignment",
+          "levelNumber": 11,
+          "uses": "printf",
+          "taughtAt": 23
+        },
+        {
+          "level": "arithmetic",
+          "levelNumber": 12,
+          "uses": "printf",
+          "taughtAt": 23
+        },
+        {
+          "level": "literal",
+          "levelNumber": 13,
+          "uses": "printf",
+          "taughtAt": 23
+        },
+        {
+          "level": "else-if",
+          "levelNumber": 15,
+          "uses": "printf",
+          "taughtAt": 23
+        },
+        {
+          "level": "else",
+          "levelNumber": 16,
+          "uses": "printf",
+          "taughtAt": 23
+        },
+        {
+          "level": "while",
+          "levelNumber": 17,
+          "uses": "printf",
+          "taughtAt": 23
+        },
+        {
+          "level": "do-while",
+          "levelNumber": 18,
+          "uses": "printf",
+          "taughtAt": 23
+        },
+        {
+          "level": "break",
+          "levelNumber": 21,
+          "uses": "printf",
+          "taughtAt": 23
+        },
+        {
+          "level": "continue",
+          "levelNumber": 22,
+          "uses": "printf",
+          "taughtAt": 23
+        },
+        {
+          "level": "realloc",
+          "levelNumber": 27,
+          "uses": "free",
+          "taughtAt": 28
+        }
+      ]
+    },
+    "Previous flat order (before)": {
+      "levels": 28,
+      "violations": 8,
+      "levelsAffected": 8,
+      "details": [
+        {
+          "level": "comment",
+          "levelNumber": 3,
+          "uses": "include",
+          "taughtAt": 9
+        },
+        {
+          "level": "variable",
+          "levelNumber": 4,
+          "uses": "include",
+          "taughtAt": 9
+        },
+        {
+          "level": "assignment",
+          "levelNumber": 5,
+          "uses": "include",
+          "taughtAt": 9
+        },
+        {
+          "level": "arithmetic",
+          "levelNumber": 6,
+          "uses": "include",
+          "taughtAt": 9
+        },
+        {
+          "level": "literal",
+          "levelNumber": 7,
+          "uses": "include",
+          "taughtAt": 9
+        },
+        {
+          "level": "scanf",
+          "levelNumber": 8,
+          "uses": "include",
+          "taughtAt": 9
+        },
+        {
+          "level": "break",
+          "levelNumber": 16,
+          "uses": "for",
+          "taughtAt": 19
+        },
+        {
+          "level": "realloc",
+          "levelNumber": 27,
+          "uses": "free",
+          "taughtAt": 28
+        }
+      ]
+    },
+    "SeeC 7-stage order (now)": {
+      "levels": 28,
+      "violations": 0,
+      "levelsAffected": 0,
+      "details": []
+    }
+  }
+}

@@ -49,6 +49,15 @@ html[data-theme="light"] body {
   color: #18211f;
 }
 
+/* Light mode: a black text cursor everywhere, including the code editor, whose text is drawn
+   by an overlay (the textarea's own text is transparent, so its caret has an explicit colour). */
+html[data-theme="light"] input,
+html[data-theme="light"] textarea,
+html[data-theme="light"] [contenteditable="true"],
+html[data-theme="light"] [class~="caret-emerald-400"] {
+  caret-color: #000000;
+}
+
 html[data-theme="light"] .chat-markdown code,
 html[data-theme="light"] .chat-markdown pre {
   background-color: #ffffff;
@@ -71,6 +80,7 @@ html[data-theme="light"] [class~="bg-emerald-500/20"] {
 }
 
 html[data-theme="light"] [class~="bg-zinc-950"],
+html[data-theme="light"] [class~="bg-zinc-950/60"],
 html[data-theme="light"] [class~="bg-black/20"],
 html[data-theme="light"] [class~="bg-black/40"] {
   background-color: #f4f7f5;
@@ -91,6 +101,7 @@ html[data-theme="light"] [class~="bg-zinc-900/50"] {
 }
 
 html[data-theme="light"] [class~="bg-zinc-800"],
+html[data-theme="light"] [class~="bg-zinc-800/70"],
 html[data-theme="light"] [class~="bg-zinc-800/50"],
 html[data-theme="light"] [class~="bg-zinc-800/40"] {
   background-color: #e8eeea;
@@ -148,6 +159,27 @@ html[data-theme="light"] [class~="text-zinc-400"] {
 html[data-theme="light"] [class~="text-zinc-500"],
 html[data-theme="light"] [class~="text-zinc-600"] {
   color: #75837c;
+}
+
+/* Pale text made for dark backgrounds: darker shades of the same colours. */
+html[data-theme="light"] [class~="text-sky-200"] {
+  color: #0c4a6e;
+}
+
+html[data-theme="light"] [class~="text-amber-300"] {
+  color: #92400e;
+}
+
+html[data-theme="light"] [class~="text-emerald-300"] {
+  color: #047857;
+}
+
+html[data-theme="light"] [class~="placeholder:text-amber-200/60"]::placeholder {
+  color: #92400e;
+}
+
+html[data-theme="light"] [class~="hover:bg-red-950"]:hover {
+  background-color: #fee2e2;
 }
 
 html[data-theme="light"] [class~="border-zinc-800"],
@@ -264,3 +296,54 @@ html[data-theme="light"] .react-flow__background {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Tutorial UI (guide card, level selector, welcome modal) in the light theme: the accent
+   shades tuned for dark backgrounds (emerald/amber/rose 400, faint tints) are too pale on white. */
+html[data-theme="light"] .seec-tutorial [class~="text-emerald-400"],
+html[data-theme="light"] .seec-tutorial [class~="group-hover:text-emerald-400"]:hover {
+  color: #047857;
+}
+
+html[data-theme="light"] .seec-tutorial [class~="text-amber-400"] {
+  color: #92400e;
+}
+
+html[data-theme="light"] .seec-tutorial [class~="fill-amber-400"] {
+  fill: #d97706;
+}
+
+html[data-theme="light"] .seec-tutorial [class~="text-rose-400"] {
+  color: #be123c;
+}
+
+html[data-theme="light"] .seec-tutorial [class~="bg-amber-500/15"] {
+  background-color: #fef3c7;
+}
+
+html[data-theme="light"] .seec-tutorial [class~="bg-emerald-500/10"] {
+  background-color: #ecfdf5;
+}
+
+html[data-theme="light"] .seec-tutorial .chat-markdown :is(h1, h2, h3, h4, h5, h6, strong) {
+  color: #18211f;
+}
+
+html[data-theme="light"] .seec-tutorial .chat-markdown {
+  color: #3c4a44;
+}
+
+/* The app-wide light grey for secondary text is under 4.5:1 on white; the tutorial's small text needs more. */
+html[data-theme="light"] .seec-tutorial [class~="text-zinc-500"],
+html[data-theme="light"] .seec-tutorial [class~="text-zinc-600"] {
+  color: #56645d;
+}
+
+/* Tables in theory notes and AI answers. */
+.markdown-table { overflow-x: auto; border: 1px solid #3f3f46; border-radius: 6px; }
+.markdown-table table { width: 100%; margin: 0; border-collapse: collapse; font-size: 11px; line-height: 1.5; }
+.markdown-table :is(th, td) { padding: 6px 8px; text-align: left; vertical-align: top; border-top: 1px solid #3f3f46; }
+.markdown-table :is(th, td) + :is(th, td) { border-left: 1px solid #3f3f46; }
+.markdown-table th { border-top: 0; font-weight: 600; color: #f4f4f5; background-color: #27272a; }
+html[data-theme="light"] .markdown-table,
+html[data-theme="light"] .markdown-table :is(th, td) { border-color: #dce4df; }
+html[data-theme="light"] .markdown-table th { color: #18211f; background-color: #eef3f0; }

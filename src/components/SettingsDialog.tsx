@@ -1,7 +1,7 @@
 import React from 'react';
 import { Moon, Sun, X } from 'lucide-react';
 
-type Theme = 'dark' | 'light';
+export type Theme = 'dark' | 'light';
 
 export function SettingsDialog({
   open,

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ReactFlow,
   addEdge,
@@ -10,396 +10,178 @@ import {
   useEdgesState,
   type Connection,
   type Edge,
+  type EdgeChange,
   type Node,
+  type NodeChange,
   Panel,
   useReactFlow,
   ConnectionLineType,
   useNodesInitialized,
 } from '@xyflow/react';
-import { X, Trash2, Layout, Copy, Clipboard, Undo2, Redo2, Map as MapIcon, EyeOff } from 'lucide-react';
-import { BaseNode, NODE_REGISTRY, NodeData } from './Nodes';
+import { EyeOff, Map as MapIcon } from 'lucide-react';
+import { useStableCallback } from '../hooks/useStableCallback';
 import { generateCCode } from '../services/codeGenerator';
 import { parseCodeToNodes } from '../services/codeParser';
 import { GRID_SIZE, layoutCodeLike, snapToGrid } from '../services/flowLayout';
+import { CanvasToolbar } from './canvas/CanvasToolbar';
+import { canConnect, duplicateFlow, newId, projectJson, readFlow, selectionOf, type FlowSnapshot } from './canvas/flowData';
+import { useCanvasShortcuts } from './canvas/useCanvasShortcuts';
+import { useCanvasView } from './canvas/useCanvasView';
+import { useFlowHistory } from './canvas/useFlowHistory';
+import { BaseNode, NODE_REGISTRY } from './Nodes';
+import { useTutorialCanvasBridge } from './tutorial/TutorialContext';
+import type { FlowLoadOptions, TutorialFlowActions } from './tutorial/types';
 
-const initialNodes: Node[] = [];
-const initialEdges: Edge[] = [];
-
-// Only declarations are valid C at file scope, so a Global Scope chain accepts just these.
-const GLOBAL_SCOPE_TYPES = new Set(['variable', 'array', 'comment']);
-
-// Walks incoming edges up to the start of a chain and returns that node's type.
-const getChainRootType = (nodeId: string, nodes: Node[], edges: Edge[]) => {
-  const seen = new Set<string>();
-  let currentId = nodeId;
-  while (!seen.has(currentId)) {
-    seen.add(currentId);
-    const incoming = edges.find((edge) => edge.target === currentId);
-    if (!incoming) break;
-    currentId = incoming.source;
-  }
-  return (nodes.find((node) => node.id === currentId)?.data as unknown as NodeData | undefined)?.type;
-};
-
-export type FlowCanvasActions = {
+export type FlowCanvasActions = TutorialFlowActions & {
   addNode: (type: string) => void;
   exportProject: () => string;
   importProject: (json: string) => void;
   importCode: (code: string) => void;
 };
 
-const internalNodeTypes = Object.keys(NODE_REGISTRY).reduce((acc, key) => {
-  acc[key] = BaseNode;
-  return acc;
-}, {} as Record<string, React.ComponentType<any>>);
-
 interface FlowCanvasProps {
   onCodeChange: (code: string) => void;
   onNodesCountChange: (count: number) => void;
   editingDisabled: boolean;
-  registerActions?: (actions: FlowCanvasActions | null) => void;
+  registerActions: (actions: FlowCanvasActions | null) => void;
 }
 
-type FlowSnapshot = { nodes: Node[]; edges: Edge[] };
-const HISTORY_LIMIT = 50;
-const cloneFlow = (nodes: Node[], edges: Edge[]): FlowSnapshot =>
-  JSON.parse(JSON.stringify({ nodes, edges })) as FlowSnapshot;
-const flowSignature = (flow: FlowSnapshot) => JSON.stringify(flow);
+const NODE_TYPES = Object.fromEntries(Object.keys(NODE_REGISTRY).map(type => [type, BaseNode]));
+const EDGE_STYLE = { strokeWidth: 2, stroke: '#52525b' };
+const EDGE_OPTIONS = { type: 'smoothstep', style: EDGE_STYLE };
+const SNAP_GRID: [number, number] = [GRID_SIZE, GRID_SIZE];
+const DELETE_KEYS = ['Backspace', 'Delete'];
+/** Marks nodes on the clipboard, so other copied text is never pasted as nodes. */
+const CLIPBOARD_PREFIX = 'seec-flow:';
+
+const allowDrop = (event: React.DragEvent) => {
+  event.preventDefault();
+  event.dataTransfer.dropEffect = 'move';
+};
 
 export const FlowCanvas = React.memo(({ onCodeChange, onNodesCountChange, editingDisabled, registerActions }: FlowCanvasProps) => {
-  const { screenToFlowPosition, deleteElements, getNodes, getEdges, fitView } = useReactFlow();
-  const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
-  const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
-  const [showMiniMap, setShowMiniMap] = React.useState(true);
-  
+  const { screenToFlowPosition, deleteElements, getNodes, getEdges } = useReactFlow();
+  const view = useCanvasView();
+  const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
+  const [showMiniMap, setShowMiniMap] = useState(true);
   const nodesInitialized = useNodesInitialized();
+  // Lets the tutorial validate steps; null when no TutorialProvider is mounted.
+  const tutorialBridge = useTutorialCanvasBridge();
 
-  const lastEdgesRef = useRef<string>('');
-  const lastDataRef = useRef<string>('');
-  const historyRef = useRef<{ past: FlowSnapshot[]; future: FlowSnapshot[]; pending: string | null }>({
-    past: [],
-    future: [],
-    pending: null,
-  });
-  const isApplyingHistoryRef = useRef(false);
   const isDraggingRef = useRef(false);
+  const hasAutoLayoutedRef = useRef(false);
   const clipboardRef = useRef<string | null>(null);
 
-  const triggerCodeGeneration = useCallback((forceNodes?: Node[], forceEdges?: Edge[]) => {
-    const currentNodes = forceNodes || getNodes();
-    const currentEdges = forceEdges || getEdges();
+  const getFlow = useCallback((): FlowSnapshot => ({ nodes: getNodes(), edges: getEdges() }), [getNodes, getEdges]);
 
-    const edgesSig = JSON.stringify(
-      currentEdges.map((edge) => ({
-        s: edge.source,
-        t: edge.target,
-        sh: edge.sourceHandle,
-        th: edge.targetHandle,
-      }))
-    );
-    const dataSig = JSON.stringify(currentNodes.map((node) => ({ id: node.id, d: node.data })));
+  // ----- Telling the rest of the app -----
+  const publishedRef = useRef('');
+  /**
+   * Generates the code and reports the flow. Without `changed`, only if fields or connections are
+   * different from last time; with it, always (the code panel may hold edits of its own).
+   */
+  const publish = useStableCallback((changed?: FlowSnapshot) => {
+    const flow = changed ?? getFlow();
+    const signature = JSON.stringify([
+      flow.nodes.map(node => [node.id, node.data]),
+      flow.edges.map(edge => [edge.source, edge.target, edge.sourceHandle, edge.targetHandle]),
+    ]);
+    if (!changed && signature === publishedRef.current) return;
+    publishedRef.current = signature;
+    onCodeChange(generateCCode(flow.nodes, flow.edges));
+    onNodesCountChange(flow.nodes.length);
+    tutorialBridge?.onFlowChange(flow.nodes, flow.edges);
+  });
+  /** Once React Flow has finished the change that is under way. */
+  const publishSoon = useCallback((flow?: FlowSnapshot) => { setTimeout(() => publish(flow), 0); }, [publish]);
 
-    if (forceNodes || forceEdges || edgesSig !== lastEdgesRef.current || dataSig !== lastDataRef.current) {
-      lastEdgesRef.current = edgesSig;
-      lastDataRef.current = dataSig;
-      const code = generateCCode(currentNodes, currentEdges);
-      onCodeChange(code);
-      onNodesCountChange(currentNodes.length);
-    }
-  }, [getNodes, getEdges, onCodeChange, onNodesCountChange]);
+  const applyFlow = useCallback((flow: FlowSnapshot) => {
+    setNodes(flow.nodes);
+    setEdges(flow.edges);
+    publish(flow);
+  }, [publish, setEdges, setNodes]);
 
-  const queueCodeGeneration = useCallback((forceNodes?: Node[], forceEdges?: Edge[]) => {
-    setTimeout(() => triggerCodeGeneration(forceNodes, forceEdges), 0);
-  }, [triggerCodeGeneration]);
+  const { record: recordHistory, undo, redo } = useFlowHistory({ nodes, edges }, getFlow, applyFlow);
 
-  const recordHistory = useCallback(() => {
-    if (isApplyingHistoryRef.current) return;
-    const current = cloneFlow(getNodes(), getEdges());
-    const signature = flowSignature(current);
-    if (signature === historyRef.current.pending) return;
-    historyRef.current.past = [...historyRef.current.past, current].slice(-HISTORY_LIMIT);
-    historyRef.current.future = [];
-    historyRef.current.pending = signature;
-  }, [getEdges, getNodes]);
-
-  const applySnapshot = useCallback((snapshot: FlowSnapshot) => {
-    isApplyingHistoryRef.current = true;
-    setNodes(snapshot.nodes);
-    setEdges(snapshot.edges);
-    historyRef.current.pending = null;
-    triggerCodeGeneration(snapshot.nodes, snapshot.edges);
-    setTimeout(() => { isApplyingHistoryRef.current = false; }, 0);
-  }, [setEdges, setNodes, triggerCodeGeneration]);
-
-  const undo = useCallback(() => {
-    const previous = historyRef.current.past.pop();
-    if (!previous) return;
-    historyRef.current.future.unshift(cloneFlow(getNodes(), getEdges()));
-    applySnapshot(previous);
-  }, [applySnapshot, getEdges, getNodes]);
-
-  const redo = useCallback(() => {
-    const next = historyRef.current.future.shift();
-    if (!next) return;
-    historyRef.current.past.push(cloneFlow(getNodes(), getEdges()));
-    applySnapshot(next);
-  }, [applySnapshot, getEdges, getNodes]);
-
-  const copySelection = useCallback(async () => {
-    const selectedNodes = getNodes().filter((node) => node.selected);
-    if (!selectedNodes.length) return;
-    const selectedIds = new Set(selectedNodes.map((node) => node.id));
-    const selectedEdges = getEdges().filter((edge) => selectedIds.has(edge.source) && selectedIds.has(edge.target));
-    const payload = JSON.stringify({ nodes: selectedNodes, edges: selectedEdges });
-    clipboardRef.current = payload;
-    try {
-      await navigator.clipboard.writeText(`seec-flow:${payload}`);
-    } catch {}
-  }, [getEdges, getNodes]);
-
-  const pasteSelection = useCallback(async () => {
-    if (editingDisabled) return;
-    let payload = clipboardRef.current;
-    try {
-      const clipboardText = await navigator.clipboard.readText();
-      if (clipboardText.startsWith('seec-flow:')) payload = clipboardText.slice('seec-flow:'.length);
-    } catch {}
-    if (!payload) return;
-
-    try {
-      const copied = JSON.parse(payload) as FlowSnapshot;
-      if (!copied.nodes?.length) return;
-      recordHistory();
-      const idMap = new Map(copied.nodes.map((node) => [node.id, Math.random().toString(36).slice(2, 11)]));
-      const minX = Math.min(...copied.nodes.map((node) => node.position.x));
-      const minY = Math.min(...copied.nodes.map((node) => node.position.y));
-      const pastedNodes = copied.nodes.map((node) => ({
-        ...node,
-        id: idMap.get(node.id)!,
-        selected: true,
-        position: { x: node.position.x - minX + 40, y: node.position.y - minY + 40 },
-      }));
-      const pastedEdges = copied.edges.map((edge) => ({
-        ...edge,
-        id: `e-${idMap.get(edge.source)}-${idMap.get(edge.target)}-${Math.random().toString(36).slice(2, 7)}`,
-        source: idMap.get(edge.source)!,
-        target: idMap.get(edge.target)!,
-      }));
-      const nextNodes = getNodes().map((node) => ({ ...node, selected: false })).concat(pastedNodes);
-      const nextEdges = getEdges().concat(pastedEdges);
-      setNodes(nextNodes);
-      setEdges(nextEdges);
-      triggerCodeGeneration(nextNodes, nextEdges);
-    } catch {}
-  }, [editingDisabled, getEdges, getNodes, recordHistory, setEdges, setNodes, triggerCodeGeneration]);
-
+  // The nodes' own fields report through these events (NodeHelpers.tsx).
   useEffect(() => {
-    triggerCodeGeneration();
-    const handleDataChange = () => triggerCodeGeneration();
-    const handleBeforeDataChange = () => recordHistory();
+    // Once: StrictMode runs effects twice, and by then a restored level may be on its way to the
+    // canvas, so getFlow() would still report the empty one.
+    if (!publishedRef.current) publish();
+    const handleDataChange = () => publish();
     window.addEventListener('seec-data-change', handleDataChange);
-    window.addEventListener('seec-before-data-change', handleBeforeDataChange);
+    window.addEventListener('seec-before-data-change', recordHistory);
     return () => {
       window.removeEventListener('seec-data-change', handleDataChange);
-      window.removeEventListener('seec-before-data-change', handleBeforeDataChange);
+      window.removeEventListener('seec-before-data-change', recordHistory);
     };
-  }, [recordHistory, triggerCodeGeneration]);
+  }, [recordHistory, publish]);
 
-  useEffect(() => {
-    historyRef.current.pending = null;
-  }, [edges, nodes]);
-
-  useEffect(() => {
-    const isEditableTarget = (target: EventTarget | null) => {
-      const element = target as HTMLElement | null;
-      return element?.tagName === 'INPUT' || element?.tagName === 'TEXTAREA' || element?.tagName === 'SELECT' || element?.isContentEditable;
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (editingDisabled || isEditableTarget(event.target)) return;
-      const modifier = event.ctrlKey || event.metaKey;
-      if (!modifier) return;
-      if (event.key.toLowerCase() === 'z') {
-        event.preventDefault();
-        event.shiftKey ? redo() : undo();
-      } else if (event.key.toLowerCase() === 'y') {
-        event.preventDefault();
-        redo();
-      } else if (event.key.toLowerCase() === 'c') {
-        void copySelection();
-      } else if (event.key.toLowerCase() === 'v') {
-        event.preventDefault();
-        void pasteSelection();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [copySelection, editingDisabled, pasteSelection, redo, undo]);
-
-  const onNodesChangeInternal = useCallback((changes: any) => {
+  // ----- Changes made on the canvas -----
+  const handleNodesChange = useStableCallback((changes: NodeChange[]) => {
     if (editingDisabled) return;
-    const hasHistoryChange = changes.some((change: any) => change.type !== 'select' && change.type !== 'position');
-    if (hasHistoryChange && !isDraggingRef.current) {
-      recordHistory();
-    }
+    // 'dimensions' is React Flow measuring a node, not an edit: recording it added empty Undo steps
+    // and threw away Redo.
+    const isEdit = changes.some(change => !['select', 'position', 'dimensions'].includes(change.type));
+    if (isEdit && !isDraggingRef.current) recordHistory();
+    tutorialBridge?.onNodesChange(changes);
     onNodesChange(changes);
-    const hasSignificantChange = changes.some((c: any) => 
-      c.type === 'add' || c.type === 'remove' || c.type === 'reset' || c.type === 'data'
-    );
-    if (hasSignificantChange) {
-      triggerCodeGeneration();
-    }
-  }, [editingDisabled, onNodesChange, recordHistory, triggerCodeGeneration]);
+    if (changes.some(change => change.type === 'add' || change.type === 'remove')) publish();
+  });
 
-  const onEdgesChangeInternal = useCallback((changes: any) => {
+  const handleEdgesChange = useStableCallback((changes: EdgeChange[]) => {
     if (editingDisabled) return;
-    if (changes.some((change: any) => change.type !== 'select')) recordHistory();
+    if (changes.some(change => change.type !== 'select')) recordHistory();
+    tutorialBridge?.onEdgesChange(changes);
     onEdgesChange(changes);
-    const hasSignificantChange = changes.some((c: any) => 
-      c.type === 'add' || c.type === 'remove' || c.type === 'reset'
-    );
-    if (hasSignificantChange) {
-      triggerCodeGeneration();
-    }
-  }, [editingDisabled, onEdgesChange, recordHistory, triggerCodeGeneration]);
+    if (changes.some(change => change.type === 'add' || change.type === 'remove')) publish();
+  });
 
-  const onConnect = useCallback(
-    (params: Connection) => {
-      if (editingDisabled) return;
-      recordHistory();
-      setEdges((eds) => {
-        const filteredEdges = eds.filter(
-          (edge) =>
-            !(edge.source === params.source && edge.sourceHandle === params.sourceHandle) &&
-            !(edge.target === params.target && edge.targetHandle === params.targetHandle)
-        );
-        const newEdges = addEdge(params, filteredEdges);
-        queueCodeGeneration();
-        return newEdges;
-      });
-    },
-    [editingDisabled, queueCodeGeneration, recordHistory, setEdges]
-  );
+  const handleConnect = useStableCallback((connection: Connection) => {
+    if (editingDisabled) return;
+    tutorialBridge?.onConnect(connection);
+    recordHistory();
+    // A handle holds one connection: the new one replaces what was there.
+    const others = getEdges().filter(edge =>
+      !(edge.source === connection.source && edge.sourceHandle === connection.sourceHandle) &&
+      !(edge.target === connection.target && edge.targetHandle === connection.targetHandle));
+    const nextEdges = addEdge(connection, others);
+    setEdges(nextEdges);
+    publishSoon({ nodes: getNodes(), edges: nextEdges });
+  });
 
-  const onEdgeDoubleClick = useCallback(
-    (_: React.MouseEvent, edge: Edge) => {
-      if (editingDisabled) return;
-      recordHistory();
-      setEdges((eds) => {
-        const newEdges = eds.filter((e) => e.id !== edge.id);
-        queueCodeGeneration();
-        return newEdges;
-      });
-    },
-    [editingDisabled, queueCodeGeneration, recordHistory, setEdges]
-  );
-
-  const isValidConnection = useCallback(
-    (connection: Edge | Connection) => {
-      const sourceNode = getNodes().find((n) => n.id === connection.source);
-      const targetNode = getNodes().find((n) => n.id === connection.target);
-
-      if (!sourceNode || !targetNode) return false;
-
-      const sourceData = sourceNode.data as unknown as NodeData;
-      const targetData = targetNode.data as unknown as NodeData;
-      const targetRegistry = NODE_REGISTRY[targetData.type];
-      
-      if (targetRegistry?.strictPrev && connection.targetHandle === 'prev') {
-        return targetRegistry.strictPrev.includes(sourceData.type);
-      }
-
-      if (getChainRootType(sourceNode.id, getNodes(), getEdges()) === 'globals') {
-        return GLOBAL_SCOPE_TYPES.has(targetData.type);
-      }
-
-      return true;
-    },
-    [getEdges, getNodes]
-  );
-
-  const addNode = useCallback((type: string, position?: { x: number, y: number }) => {
+  const handleEdgeDoubleClick = useStableCallback((_: React.MouseEvent, edge: Edge) => {
     if (editingDisabled) return;
     recordHistory();
-    const id = Math.random().toString(36).slice(2, 11);
-    const registryItem = NODE_REGISTRY[type];
+    const nextEdges = getEdges().filter(other => other.id !== edge.id);
+    setEdges(nextEdges);
+    publishSoon({ nodes: getNodes(), edges: nextEdges });
+  });
 
-    const rawPosition = position || screenToFlowPosition({
-      x: window.innerWidth / 2,
-      y: window.innerHeight / 2,
-    });
+  const isValidConnection = useCallback((connection: Edge | Connection) => canConnect(connection, getFlow()), [getFlow]);
 
-    const finalPosition = {
-      x: snapToGrid(rawPosition.x),
-      y: snapToGrid(rawPosition.y),
-    };
-
-    const newNode: Node = {
-      id,
+  /** `at`: where on the screen; the middle of the window when left out. */
+  const addNode = useStableCallback((type: string, at?: { x: number; y: number }) => {
+    const item = NODE_REGISTRY[type];
+    if (editingDisabled || !item) return;
+    recordHistory();
+    const position = screenToFlowPosition(at ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 });
+    const nextNodes = getNodes().concat({
+      id: newId(),
       type,
-      position: finalPosition,
-      data: {
-        label: registryItem?.label || `New ${type}`,
-        type: type as any,
-        ...(registryItem?.defaultData || {}),
-      },
-    };
-
-    setNodes((nds) => {
-      const nextNodes = nds.concat(newNode);
-      queueCodeGeneration(nextNodes, getEdges());
-      return nextNodes;
+      position: { x: snapToGrid(position.x), y: snapToGrid(position.y) },
+      data: { label: item.label, type, ...item.defaultData },
     });
-  }, [editingDisabled, getEdges, queueCodeGeneration, recordHistory, screenToFlowPosition, setNodes]);
+    setNodes(nextNodes);
+    publishSoon({ nodes: nextNodes, edges: getEdges() });
+  });
 
-  const onDragOver = useCallback((event: React.DragEvent) => {
+  const handleDrop = useStableCallback((event: React.DragEvent) => {
     event.preventDefault();
-    event.dataTransfer.dropEffect = 'move';
-  }, []);
-
-  const onDrop = useCallback(
-    (event: React.DragEvent) => {
-      event.preventDefault();
-      if (editingDisabled) return;
-      const type = event.dataTransfer.getData('application/reactflow');
-      if (!type) return;
-
-      const position = screenToFlowPosition({
-        x: event.clientX,
-        y: event.clientY,
-      });
-
-      addNode(type, position);
-    },
-    [editingDisabled, screenToFlowPosition, addNode]
-  );
-
-  const handleLayout = useCallback(() => {
-    if (editingDisabled) return;
-    recordHistory();
-    const { nodes: layoutedNodes, edges: layoutedEdges } = layoutCodeLike(getNodes(), getEdges());
-    setNodes(layoutedNodes);
-    setEdges([...layoutedEdges]);
-    triggerCodeGeneration(layoutedNodes, layoutedEdges);
-    setTimeout(() => fitView({ padding: 0.2, duration: 800 }), 50);
-  }, [editingDisabled, fitView, getEdges, getNodes, recordHistory, setEdges, setNodes, triggerCodeGeneration]);
-
-  const handleDeleteSelection = useCallback(() => {
-    if (editingDisabled) return;
-    const selectedNodes = getNodes().filter((node) => node.selected);
-    const selectedEdges = getEdges().filter((edge) => edge.selected);
-    if (!selectedNodes.length && !selectedEdges.length) return;
-    recordHistory();
-    deleteElements({ nodes: selectedNodes, edges: selectedEdges });
-    queueCodeGeneration();
-  }, [deleteElements, editingDisabled, getEdges, getNodes, queueCodeGeneration, recordHistory]);
-
-  const handleClearCanvas = useCallback(() => {
-    if (editingDisabled) return;
-    recordHistory();
-    setNodes([]);
-    setEdges([]);
-    triggerCodeGeneration([], []);
-  }, [editingDisabled, recordHistory, setEdges, setNodes, triggerCodeGeneration]);
+    const type = event.dataTransfer.getData('application/reactflow');
+    if (type) addNode(type, { x: event.clientX, y: event.clientY });
+  });
 
   const handleNodeDragStart = useCallback(() => {
     isDraggingRef.current = true;
@@ -408,187 +190,205 @@ export const FlowCanvas = React.memo(({ onCodeChange, onNodesCountChange, editin
 
   const handleNodeDragStop = useCallback(() => {
     isDraggingRef.current = false;
-    triggerCodeGeneration();
-  }, [triggerCodeGeneration]);
+    publish();
+  }, [publish]);
 
-  useEffect(() => {
-    const actions: FlowCanvasActions = {
-      addNode,
-      exportProject: () => {
-        const flow = {
-          nodes: getNodes(),
-          edges: getEdges(),
-          viewport: { x: 0, y: 0, zoom: 1 },
-        };
-        return JSON.stringify(flow, null, 2);
-      },
-      importProject: (json: string) => {
-        if (editingDisabled) return;
-        try {
-          const flow = JSON.parse(json);
-          const newNodes = flow.nodes || [];
-          // Older projects could wire nodes into input fields; that feature is gone, so drop those edges.
-          const newEdges = (flow.edges || []).filter((edge: Edge) => !edge.targetHandle?.startsWith('field:'));
-          recordHistory();
-          setNodes(newNodes);
-          setEdges(newEdges);
-          triggerCodeGeneration(newNodes, newEdges);
-          setTimeout(() => fitView({ padding: 0.2, duration: 800 }), 100);
-        } catch (error) {
-          console.error('Failed to import project', error);
-          alert('Invalid project file');
-        }
-      },
-      importCode: (code: string) => {
-        if (editingDisabled) return;
-        try {
-          const { nodes: newNodes, edges: newEdges } = parseCodeToNodes(code);
+  const handleDeleted = useCallback(() => publishSoon(), [publishSoon]);
 
-          if (newNodes.length > 0) {
-            recordHistory();
-            setNodes(newNodes);
-            setEdges(newEdges);
-            setTimeout(() => {
-              handleLayout();
-            }, 50);
-          } else {
-            console.error('Parser returned no nodes');
-            alert('Could not parse the code. Please ensure it is valid C code.');
-          }
-        } catch (error) {
-          console.error('Parsing failed:', error);
-          alert('Failed to parse code. Please check the console for details.');
-        }
-      },
-    };
+  // ----- Toolbar -----
+  /** `undoable` false: part of a change that is already in the history. */
+  const autoLayout = useStableCallback((options: FlowLoadOptions = {}, undoable = true) => {
+    if (editingDisabled) return;
+    if (undoable) recordHistory();
+    const laidOut = layoutCodeLike(getNodes(), getEdges());
+    applyFlow({ nodes: laidOut.nodes, edges: [...laidOut.edges] });
+    setTimeout(() => view.fit(options), 50);
+  });
 
-    registerActions?.(actions);
+  const copySelection = useStableCallback(async () => {
+    const selection = selectionOf(getFlow());
+    if (!selection.nodes.length) return;
+    const json = JSON.stringify(selection);
+    clipboardRef.current = json;
+    try {
+      await navigator.clipboard.writeText(CLIPBOARD_PREFIX + json);
+    } catch { /* not allowed: pasting still works in this window */ }
+  });
 
-    return () => {
-      registerActions?.(null);
-    };
-  }, [addNode, editingDisabled, fitView, getEdges, getNodes, handleLayout, recordHistory, registerActions, setEdges, setNodes, triggerCodeGeneration]);
+  const pasteSelection = useStableCallback(async () => {
+    if (editingDisabled) return;
+    let json = clipboardRef.current;
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text.startsWith(CLIPBOARD_PREFIX)) json = text.slice(CLIPBOARD_PREFIX.length);
+    } catch { /* not allowed: use what was copied in this window */ }
+    const copied = json ? readFlow(json) : null;
+    if (!copied?.nodes.length) return;
 
-  const hasAutoLayoutedRef = useRef(false);
-  useEffect(() => {
-    if (nodesInitialized && !hasAutoLayoutedRef.current && nodes.length > 0) {
-      hasAutoLayoutedRef.current = true;
-      handleLayout();
+    recordHistory();
+    const pasted = duplicateFlow(copied);
+    applyFlow({
+      nodes: [...getNodes().map(node => ({ ...node, selected: false })), ...pasted.nodes],
+      edges: getEdges().concat(pasted.edges),
+    });
+  });
+
+  const deleteSelection = useStableCallback(() => {
+    const selectedNodes = getNodes().filter(node => node.selected);
+    const selectedEdges = getEdges().filter(edge => edge.selected);
+    if (editingDisabled || (!selectedNodes.length && !selectedEdges.length)) return;
+    recordHistory();
+    void deleteElements({ nodes: selectedNodes, edges: selectedEdges });
+    publishSoon();
+  });
+
+  const clearCanvas = useStableCallback(() => {
+    if (editingDisabled) return;
+    recordHistory();
+    applyFlow({ nodes: [], edges: [] });
+  });
+
+  useCanvasShortcuts({ disabled: editingDisabled, undo, redo, copy: copySelection, paste: pasteSelection });
+
+  // ----- Replacing the whole canvas -----
+  /**
+   * For tutorial levels, project files, and code turned into nodes. Layout runs once the nodes have
+   * rendered and been measured; the returned snapshot is the content, not positions.
+   */
+  const replaceFlow = useStableCallback((newNodes: Node[], newEdges: Edge[], options: FlowLoadOptions = {}): FlowSnapshot | null => {
+    if (editingDisabled) return null;
+    const flow = { nodes: newNodes, edges: newEdges };
+    recordHistory();
+    applyFlow(flow);
+    // We lay out below; without this the first-load auto layout would move the nodes again.
+    hasAutoLayoutedRef.current = true;
+    if (newNodes.length) {
+      // Wait until React Flow has measured the new nodes: fitView skips unmeasured nodes (so they
+      // could end up off-screen) and the layout needs their real sizes.
+      view.whenMeasured(newNodes.map(node => node.id), () => {
+        if (options.keepPositions) view.fit(options, 500);
+        else autoLayout(options, false); // part of loading: one Undo takes both back
+      });
     }
-  }, [nodesInitialized, nodes.length, handleLayout]);
+    return flow;
+  });
+
+  const loadCode = useStableCallback((code: string, options?: FlowLoadOptions) => {
+    let flow: FlowSnapshot = { nodes: [], edges: [] };
+    try {
+      if (code.trim()) flow = parseCodeToNodes(code);
+    } catch (error) {
+      console.error('Failed to load tutorial starter code', error);
+    }
+    return replaceFlow(flow.nodes, flow.edges, options);
+  });
+
+  const importCode = useStableCallback((code: string) => {
+    if (editingDisabled) return;
+    try {
+      const flow = parseCodeToNodes(code);
+      if (flow.nodes.length) replaceFlow(flow.nodes, flow.edges);
+      else alert('Could not parse the code. Please ensure it is valid C code.');
+    } catch (error) {
+      console.error('Parsing failed:', error);
+      alert('Failed to parse code. Please check the console for details.');
+    }
+  });
+
+  const importProject = useStableCallback((json: string) => {
+    if (editingDisabled) return;
+    const project = readFlow(json);
+    if (!project) {
+      // Any other JSON file must not empty the canvas.
+      alert('This is not a valid SeeC project file, so nothing was changed.');
+      return;
+    }
+    replaceFlow(project.nodes, project.edges, { keepPositions: true });
+    if (project.leftOut) alert(`${project.leftOut} node(s) in this project no longer exist in SeeC and were left out. Check the connections around them.`);
+  });
+
+  const actions = useMemo<FlowCanvasActions>(() => ({
+    addNode: type => addNode(type),
+    getFlow,
+    replaceFlow,
+    loadCode,
+    focusNodes: view.focusNodes,
+    exportProject: () => projectJson(getFlow()),
+    importProject,
+    importCode,
+  }), [addNode, getFlow, importCode, importProject, loadCode, replaceFlow, view]);
+
+  useEffect(() => {
+    registerActions(actions);
+    return () => registerActions(null);
+  }, [actions, registerActions]);
+
+  useEffect(() => {
+    if (!nodesInitialized || hasAutoLayoutedRef.current || !nodes.length) return;
+    hasAutoLayoutedRef.current = true;
+    autoLayout();
+  }, [nodesInitialized, nodes.length, autoLayout]);
+
+  const miniMapLabel = showMiniMap ? 'Hide minimap' : 'Show minimap';
 
   return (
     <div className="seec-flow-canvas relative h-full w-full">
-    <ReactFlow
-      nodes={nodes}
-      edges={edges}
-      onNodesChange={onNodesChangeInternal}
-      onEdgesChange={onEdgesChangeInternal}
-      onNodeDragStart={handleNodeDragStart}
-      onNodeDragStop={handleNodeDragStop}
-      onConnect={onConnect}
-      onEdgeDoubleClick={onEdgeDoubleClick}
-      onDrop={onDrop}
-      onDragOver={onDragOver}
-      isValidConnection={isValidConnection}
-      nodeTypes={internalNodeTypes}
-      onNodesDelete={() => setTimeout(triggerCodeGeneration, 0)}
-      onEdgesDelete={() => setTimeout(triggerCodeGeneration, 0)}
-      defaultEdgeOptions={{ 
-        type: 'smoothstep',
-        style: { strokeWidth: 2, stroke: '#52525b' }
-      }}
-      connectionLineType={ConnectionLineType.SmoothStep}
-      connectionLineStyle={{ strokeWidth: 2, stroke: '#52525b' }}
-      fitView
-      snapToGrid={true}
-      snapGrid={[GRID_SIZE, GRID_SIZE]}
-      onlyRenderVisibleElements={true}
-      nodesDraggable={!editingDisabled}
-      nodesConnectable={!editingDisabled}
-      elementsSelectable={!editingDisabled}
-      selectionOnDrag={false}
-      panOnDrag={true}
-      deleteKeyCode={editingDisabled ? null : ['Backspace', 'Delete']}
-      className={editingDisabled ? 'bg-zinc-950 seec-execution-view' : 'bg-zinc-950'}
-    >
-      <Background color="#27272a" variant={undefined} gap={GRID_SIZE} />
-      <Controls>
-        <ControlButton
-          onClick={() => setShowMiniMap((visible) => !visible)}
-          title={showMiniMap ? 'Hide minimap' : 'Show minimap'}
-          aria-label={showMiniMap ? 'Hide minimap' : 'Show minimap'}
-          aria-pressed={showMiniMap}
-        >
-          {showMiniMap ? <MapIcon /> : <EyeOff />}
-        </ControlButton>
-      </Controls>
-      {showMiniMap && <MiniMap />}
-      
-      <Panel position="top-right" className="flex gap-2">
-        <div className="bg-zinc-900/80 backdrop-blur-md border border-zinc-800 p-2 rounded-lg flex gap-2">
-          <button 
-            onClick={() => handleLayout()}
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        onNodesChange={handleNodesChange}
+        onEdgesChange={handleEdgesChange}
+        onNodeDragStart={handleNodeDragStart}
+        onNodeDragStop={handleNodeDragStop}
+        onConnect={handleConnect}
+        onEdgeDoubleClick={handleEdgeDoubleClick}
+        onDrop={handleDrop}
+        onDragOver={allowDrop}
+        isValidConnection={isValidConnection}
+        nodeTypes={NODE_TYPES}
+        onNodesDelete={handleDeleted}
+        onEdgesDelete={handleDeleted}
+        defaultEdgeOptions={EDGE_OPTIONS}
+        connectionLineType={ConnectionLineType.SmoothStep}
+        connectionLineStyle={EDGE_STYLE}
+        fitView
+        snapToGrid={true}
+        snapGrid={SNAP_GRID}
+        onlyRenderVisibleElements={true}
+        nodesDraggable={!editingDisabled}
+        nodesConnectable={!editingDisabled}
+        elementsSelectable={!editingDisabled}
+        selectionOnDrag={false}
+        panOnDrag={true}
+        deleteKeyCode={editingDisabled ? null : DELETE_KEYS}
+        className={editingDisabled ? 'bg-zinc-950 seec-execution-view' : 'bg-zinc-950'}
+      >
+        <Background color="#27272a" gap={GRID_SIZE} />
+        <Controls>
+          <ControlButton
+            onClick={() => setShowMiniMap(visible => !visible)}
+            title={miniMapLabel}
+            aria-label={miniMapLabel}
+            aria-pressed={showMiniMap}
+          >
+            {showMiniMap ? <MapIcon /> : <EyeOff />}
+          </ControlButton>
+        </Controls>
+        {showMiniMap && <MiniMap />}
+
+        <Panel position="top-right" className="flex gap-2">
+          <CanvasToolbar
             disabled={editingDisabled}
-            className="p-2 hover:bg-zinc-800 rounded text-zinc-400 hover:text-emerald-400 transition-colors"
-            title="Auto Layout"
-          >
-            <Layout size={18} />
-          </button>
-          <div className="w-px h-4 bg-zinc-800 my-auto mx-1" />
-          <button
-            onClick={undo}
-            disabled={editingDisabled}
-            className="p-2 hover:bg-zinc-800 rounded text-zinc-400 hover:text-emerald-400 transition-colors"
-            title="Undo (Ctrl+Z)"
-          >
-            <Undo2 size={18} />
-          </button>
-          <button
-            onClick={redo}
-            disabled={editingDisabled}
-            className="p-2 hover:bg-zinc-800 rounded text-zinc-400 hover:text-emerald-400 transition-colors"
-            title="Redo (Ctrl+Y)"
-          >
-            <Redo2 size={18} />
-          </button>
-          <div className="w-px h-4 bg-zinc-800 my-auto mx-1" />
-          <button
-            onClick={() => void copySelection()}
-            className="p-2 hover:bg-zinc-800 rounded text-zinc-400 hover:text-emerald-400 transition-colors"
-            title="Copy Selected (Ctrl+C)"
-          >
-            <Copy size={18} />
-          </button>
-          <button
-            onClick={() => void pasteSelection()}
-            disabled={editingDisabled}
-            className="p-2 hover:bg-zinc-800 rounded text-zinc-400 hover:text-emerald-400 transition-colors"
-            title="Paste Nodes (Ctrl+V)"
-          >
-            <Clipboard size={18} />
-          </button>
-          <div className="w-px h-4 bg-zinc-800 my-auto mx-1" />
-          <button 
-            onClick={handleDeleteSelection}
-            disabled={editingDisabled}
-            className="p-2 hover:bg-zinc-800 rounded text-zinc-400 hover:text-red-400 transition-colors"
-            title="Delete Selected"
-          >
-            <X size={18} />
-          </button>
-          <div className="w-px h-4 bg-zinc-800 my-auto mx-1" />
-          <button 
-            onClick={handleClearCanvas}
-            disabled={editingDisabled}
-            className="p-2 hover:bg-zinc-800 rounded text-zinc-400 hover:text-red-400 transition-colors"
-            title="Clear Canvas"
-          >
-            <Trash2 size={18} />
-          </button>
-        </div>
-      </Panel>
-    </ReactFlow>
+            onLayout={() => autoLayout()}
+            onUndo={undo}
+            onRedo={redo}
+            onCopy={copySelection}
+            onPaste={pasteSelection}
+            onDelete={deleteSelection}
+            onClear={clearCanvas}
+          />
+        </Panel>
+      </ReactFlow>
     </div>
   );
 });

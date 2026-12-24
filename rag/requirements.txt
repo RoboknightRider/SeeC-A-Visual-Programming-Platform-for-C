@@ -1,0 +1,13 @@
+# Knowledge base builder (registry_to_markdown.py)
+beautifulsoup4>=4.12
+requests>=2.31
+jsonschema>=4.21
+
+# Tutor server (rag_server.py, rag_pipeline.py, compiler.py)
+fastapi>=0.110
+uvicorn>=0.29
+psutil>=5.9        # free-RAM check before loading the model, physical core count
+
+# Optional:
+#   requirements-llm.txt     the in-process model (llama-cpp-python)
+#   requirements-vector.txt  vector search (ChromaDB); the tutor uses keyword search without it

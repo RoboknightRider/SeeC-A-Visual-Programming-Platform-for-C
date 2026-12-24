@@ -1,0 +1,39 @@
+{
+  "modes": {
+    "cloud": {
+      "hint": {
+        "n": 7,
+        "median_s": 3.4714634000010847,
+        "p95_s": 3.8651080999989063,
+        "first_s": 3.425979300001927,
+        "max_s": 3.8651080999989063
+      },
+      "chat": {
+        "n": 9,
+        "median_s": 3.257016100000328,
+        "p95_s": 3.635333099999116,
+        "first_s": 3.635333099999116,
+        "max_s": 3.635333099999116
+      }
+    },
+    "local": {
+      "hint": {
+        "n": 10,
+        "median_s": 4.727882349998254,
+        "p95_s": 8.1239682000014,
+        "first_s": 4.003878299998178,
+        "max_s": 8.1239682000014
+      },
+      "chat": {
+        "n": 10,
+        "median_s": 9.835493900000074,
+        "p95_s": 21.13876860000164,
+        "first_s": 11.808178600000247,
+        "max_s": 21.13876860000164
+      }
+    }
+  },
+  "generatedAt": "2026-12-09T13:34:20.336069+00:00",
+  "failures": {},
+  "note": "cloud = Online mode (gemini-2.5-flash); local = Local Offline Mode (seec-tutor.gguf on llama-server, CPU). Each mode measured with no other requests running."
+}

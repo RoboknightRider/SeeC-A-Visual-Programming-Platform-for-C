@@ -1,0 +1,13 @@
+{
+  "$comment": "C features SeeC has no node for. Used by rag/rag_server.py (it tells the AI to teach the concept instead of naming nodes) and by the browser (src/services/nodeGuide.ts). 'question' and 'code' are regexes (question: ignoring case) for a learner's question and for a C program without strings and comments.",
+  "features": [
+    { "name": "enums", "question": "\\benums?\\b|\\benumerat", "code": "\\benum\\b" },
+    { "name": "typedef", "question": "\\btypedefs?\\b", "code": "\\btypedef\\b" },
+    { "name": "unions", "question": "\\bunions?\\b", "code": "\\bunion\\b" },
+    { "name": "files", "question": "^(?!.*(?:\\bprojects?\\b|\\.seec\\b|\\bexport)).*\\b(?:write|save|append|read|load|open|close|create)\\b.*\\b(?:text |a |to )?files?\\b|\\bfile (?:handling|input|pointer)|\\bf(?:open|close|printf|puts)\\b", "code": "\\bFILE\\b|\\bfopen\\s*\\(" },
+    { "name": "function pointers", "question": "\\bfunction pointers?\\b|\\bpointers? to (?:a )?functions?\\b|\\bcallbacks?\\b", "code": "\\(\\s*\\*\\s*\\w+\\s*\\)\\s*\\(" },
+    { "name": "goto", "question": "\\bgoto\\b", "code": "\\bgoto\\b" },
+    { "name": "command-line arguments", "question": "\\bcommand.?line arg|\\barg[cv]\\b", "code": "\\bmain\\s*\\(\\s*int\\b" },
+    { "name": "conditional compilation", "question": "#\\s*if|\\bifn?def\\b|\\bconditional compil", "code": "#\\s*(?:if|ifdef|ifndef|undef|pragma)\\b" }
+  ]
+}

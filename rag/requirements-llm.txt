@@ -1,0 +1,9 @@
+# Optional: lets rag_server.py load the GGUF model itself instead of using the llama-server
+# that `npm run dev` starts. Not needed if you always run the app alongside the tutor server.
+#
+# Install a prebuilt CPU wheel (no C++ compiler needed):
+#   pip install -r rag/requirements-llm.txt --prefer-binary --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+#
+# That index has a CPU wheel for Windows that works on any Python 3 version. Without the
+# --extra-index-url, pip builds from source, which needs CMake and a C++ compiler.
+llama-cpp-python>=0.3

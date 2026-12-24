@@ -6,8 +6,9 @@ export const GRID_SIZE = 5;
 export const snapToGrid = (val: number) => Math.round(val / GRID_SIZE) * GRID_SIZE;
 
 const LAYOUT_CONFIG = {
-  defaultNodeWidth: GRID_SIZE * 13,
-  defaultNodeHeight: GRID_SIZE * 8,
+  // Used until a node has been measured: about the size of a node with one row of fields.
+  defaultNodeWidth: GRID_SIZE * 40,
+  defaultNodeHeight: GRID_SIZE * 21,
   startX: GRID_SIZE * 3,
   startY: GRID_SIZE * 3,
   minIndentStep: GRID_SIZE * 4,
@@ -157,7 +158,7 @@ export const layoutCodeLike = (nodes: Node[], edges: Edge[]) => {
       });
 
       // Snap the measured height UP to the grid so rows stay grid-aligned
-      currentY += snapToGrid(Math.ceil(height)) + LAYOUT_CONFIG.minLineGap;
+      currentY += Math.ceil(height / GRID_SIZE) * GRID_SIZE + LAYOUT_CONFIG.minLineGap;
     });
 
     if (treeIndex < blockTrees.length - 1) {

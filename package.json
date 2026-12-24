@@ -1,14 +1,32 @@
 {
-  "name": "react-example",
+  "name": "seec",
   "private": true,
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx server.ts",
+    "dev": "node scripts/dev_all.mjs",
+    "dev:app": "tsx server.ts",
     "build": "vite build",
     "preview": "vite preview",
     "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "export-registry": "tsx scripts/export_registry.ts",
+    "check-registry": "tsx scripts/export_registry.ts --check",
+    "eval:validation": "node scripts/eval/evaluate_validation.mjs",
+    "eval:retrieval": "node scripts/run_python.mjs scripts/eval/evaluate_retrieval.py",
+    "eval:ordering": "node scripts/eval/evaluate_ordering.mjs",
+    "eval:tutor-speed": "node scripts/run_python.mjs scripts/eval/evaluate_tutor_speed.py",
+    "eval:rag-ablation": "node scripts/run_python.mjs scripts/eval/evaluate_rag_ablation.py",
+    "eval:rag-ablation:report": "node scripts/run_python.mjs scripts/eval/analyze_rag_ablation.py",
+    "eval:guide-cards": "node scripts/run_python.mjs scripts/eval/evaluate_guide_cards.py",
+    "eval": "npm run eval:ordering && npm run eval:retrieval && npm run eval:validation",
+    "build-cards": "tsx scripts/build_guide_cards.ts",
+    "check-import": "tsx scripts/eval/check_import.ts",
+    "check-node-guide": "tsx scripts/eval/check_node_guide.ts",
+    "check-cards": "tsx scripts/build_guide_cards.ts --check",
+    "tutor-server": "node scripts/run_python.mjs rag/rag_server.py",
+    "index-kb": "node scripts/run_python.mjs rag/rag_pipeline.py --build",
+    "generate-docs": "npm run export-registry && node scripts/run_python.mjs rag/registry_to_markdown.py"
   },
   "dependencies": {
     "@google/genai": "^2.9.0",
@@ -23,6 +41,7 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
     "tailwind-merge": "^3.5.0",
     "vite": "^6.2.0",
     "ws": "^8.18.0"
