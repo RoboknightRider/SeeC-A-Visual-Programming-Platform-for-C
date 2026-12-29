@@ -8,6 +8,7 @@
  * top-left of the canvas area, which the probe (an invisible element filling the canvas) measures.
  */
 import React from 'react';
+import { TEXT_SCALES, useSettings } from '../../services/settings';
 import { clamp } from '../../lib/drag';
 import { readJson, writeJson } from '../../lib/storage';
 
@@ -71,6 +72,7 @@ function capToEdges(layout: CardLayout, view: Size): CardLayout {
 export type GuideCardLayout = ReturnType<typeof useGuideCardLayout>;
 
 export function useGuideCardLayout() {
+  const scale = TEXT_SCALES[useSettings().guideSize];
   const probeRef = React.useRef<HTMLDivElement>(null); // fills the canvas area; measures it
   const cardRef = React.useRef<HTMLElement>(null);
   const [saved, setSaved] = React.useState<CardLayout | null>(loadLayout); // null = default spot
@@ -95,7 +97,7 @@ export function useGuideCardLayout() {
 
   const renderedHeight = () => cardRef.current?.offsetHeight ?? 240;
   const fallback: CardLayout = {
-    x: (canvas?.left ?? 0) + DEFAULT_OFFSET, y: (canvas?.top ?? 0) + DEFAULT_OFFSET, w: DEFAULT_W, h: null,
+    x: (canvas?.left ?? 0) + DEFAULT_OFFSET, y: (canvas?.top ?? 0) + DEFAULT_OFFSET, w: DEFAULT_W * scale, h: null,
   };
   const effective = clampLayout(saved ?? fallback, view, renderedHeight());
   const effectiveRef = React.useRef(effective);
@@ -158,13 +160,14 @@ export function useGuideCardLayout() {
   /** Back to the top-left of the canvas, at the default size. */
   const reset = React.useCallback(() => { setSaved(null); saveLayout(null); }, []);
 
-  const style: React.CSSProperties = {
+  const style = {
+    '--guide-scale': scale, // the card isn't inside the workspace, so it can't inherit this
     left: effective.x,
     top: effective.y,
     width: effective.w,
     height: effective.h ?? undefined,
     maxHeight: view.height - effective.y - MARGIN,
-  };
+  } as React.CSSProperties;
 
   return { probeRef, cardRef, layout: effective, canvas, style, startDrag, onHandleKeyDown, reset };
 }

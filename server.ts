@@ -13,6 +13,7 @@ import { startLlamaServer, stopLlamaServer } from './server/llamaServer.ts';
 import { log } from './server/log.ts';
 import { registerRoutes } from './server/routes.ts';
 import { closeAllSessions, removeOldSessionFiles } from './server/session.ts';
+import { tutorProxy } from './server/tutorProxy.ts';
 import { startWebSocketServer } from './server/websocket.ts';
 
 async function serveFrontend(app: express.Express) {
@@ -45,6 +46,7 @@ function fail(error: unknown) {
 async function start() {
   removeOldSessionFiles();
   const app = express();
+  app.use(tutorProxy);
   // Above the 100kb default so long programs plus chat history are not rejected with 413.
   app.use(express.json({ limit: '1mb' }));
   registerRoutes(app);

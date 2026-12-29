@@ -16,7 +16,22 @@ export interface ClientMessage {
   data?: string;
 }
 
-export type ServerEvent = 'Outputs' | 'Error' | 'Status';
+/** 'Variables': where the debugger has paused, a DebugFrame as JSON. */
+export type ServerEvent = 'Outputs' | 'Error' | 'Status' | 'Variables';
+
+export interface DebugVariable {
+  name: string;
+  /** As C writes it: 5, 65 'A', {1, 2, 3}. Null before the line that declares it has run. */
+  value: string | null;
+  /** Declared outside every function. */
+  global?: boolean;
+}
+
+export interface DebugFrame {
+  /** The function the program is in. */
+  func: string;
+  variables: DebugVariable[];
+}
 
 export interface ServerMessage {
   event: ServerEvent;

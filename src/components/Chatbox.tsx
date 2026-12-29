@@ -48,6 +48,7 @@ export const Chatbox = React.memo(({
 
   /** Goes up when the chat is cleared: an answer still on its way then belongs to the deleted chat. */
   const chatIdRef = useRef(0);
+  const answerRef = useRef<AbortController | null>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
   // Follow new text, unless the learner has scrolled up to read.
   const followRef = useRef(true);
@@ -60,6 +61,7 @@ export const Chatbox = React.memo(({
 
   const clearChat = () => {
     chatIdRef.current++;
+    answerRef.current?.abort();
     setMessages(GREETING);
     setChatInput('');
     setIsLoading(false);
@@ -83,6 +85,8 @@ export const Chatbox = React.memo(({
     setMessages(asked);
     setIsLoading(true);
 
+    const controller = new AbortController();
+    answerRef.current = controller;
     let answer: Omit<Message, 'id' | 'sender'>;
     try {
       const context = getContext();
@@ -92,6 +96,7 @@ export const Chatbox = React.memo(({
         messages: toHistory(asked),
         mode: provider === 'local' ? 'local' : 'auto',
         onProgress: next => { if (isCurrent()) setProgress(next); },
+        signal: controller.signal,
       });
       answer = {
         text: reply.reply,
@@ -99,7 +104,7 @@ export const Chatbox = React.memo(({
           : provider === 'gemini' && reply.mode === 'local' && reply.source === 'ai' ? "Online AI wasn't available, so Offline AI answered."
           : undefined,
         provider: reply.mode === 'local' ? 'local' : 'gemini',
-        details: { webLookup: reply.webLookup, codeCheck: reply.codeCheck, codeNote: reply.codeNote, nodeGuide: reply.nodeGuide },
+        details: { webLookup: reply.webLookup, codeCheck: reply.codeCheck, codeNote: reply.codeNote, nodeGuide: reply.nodeGuide, unsure: reply.unsure },
       };
     } catch (error) {
       answer = { text: error instanceof Error ? error.message : 'The AI could not answer.', provider, notice: true };

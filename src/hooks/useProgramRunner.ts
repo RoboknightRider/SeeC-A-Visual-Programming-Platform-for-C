@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RunResult } from '../components/tutorial/types';
 import { isRunnable } from '../services/codeGenerator';
 import { crashReason } from '../services/tutor/explain';
-import { INPUT_CALL_RE, PROGRAM_STARTED_STATUS, type ServerMessage, type StepMode } from '../shared/protocol';
+import { INPUT_CALL_RE, PROGRAM_STARTED_STATUS, type DebugFrame, type ServerMessage, type StepMode } from '../shared/protocol';
 import { CONNECTION_LOST, NOT_CONNECTED, useProgramSocket } from './useProgramSocket';
 import { useStableCallback } from './useStableCallback';
 import { DEBUG_STARTED, RUN_STARTED, type Terminal } from './useTerminal';
@@ -56,6 +56,8 @@ export function useProgramRunner({ code, terminal, onRunFinished }: {
 }) {
   const [state, setState] = useState<RunState>('idle');
   const [debugLine, setDebugLine] = useState<number | null>(null);
+  /** The variables at the last pause. */
+  const [debugFrame, setDebugFrame] = useState<DebugFrame | null>(null);
   const [debuggerWaiting, setDebuggerWaiting] = useState(false);
   const inputWatch = useInputWatch();
   /** The current Run's output so far; null when no Run is going on. */
@@ -66,6 +68,7 @@ export function useProgramRunner({ code, terminal, onRunFinished }: {
     inputWatch.reset();
     setState('idle');
     setDebugLine(null);
+    setDebugFrame(null);
     setDebuggerWaiting(false);
   };
 
@@ -105,6 +108,7 @@ export function useProgramRunner({ code, terminal, onRunFinished }: {
     if (!text) return;
     if (event === 'Error') return handleError(text);
     if (event === 'Status') return handleStatus(text);
+    if (event === 'Variables') return setDebugFrame(JSON.parse(text) as DebugFrame);
     terminal.log('Outputs', text);
     inputWatch.rearm();
     if (runOutputRef.current !== null) runOutputRef.current += text;
@@ -172,7 +176,7 @@ export function useProgramRunner({ code, terminal, onRunFinished }: {
   });
 
   return {
-    state, debugLine, acceptsInput, waitingForInput: inputWatch.waiting || debuggerWaiting,
+    state, debugLine, debugFrame, acceptsInput, waitingForInput: inputWatch.waiting || debuggerWaiting,
     run, runWithInput, debug, step, stop, submitInput,
   };
 }

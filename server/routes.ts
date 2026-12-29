@@ -3,7 +3,7 @@ import path from 'path';
 import type { Express, Request, Response } from 'express';
 import type { AIRequest } from '../src/shared/ai.ts';
 import { GEMINI_MODEL, askGemini, askLocalModel, createGeminiClient, parseAIRequest } from './aiProviders.ts';
-import { SESSION_FILES_DIR, executable } from './config.ts';
+import { SESSION_FILES_DIR, config, executable } from './config.ts';
 import { llamaStatus } from './llamaServer.ts';
 import { errorText } from './log.ts';
 import { uniqueId } from './session.ts';
@@ -13,7 +13,7 @@ export function registerRoutes(app: Express) {
   const gemini = createGeminiClient();
 
   app.get('/api/ai-status', (_req, res) => {
-    res.json({ geminiConfigured: gemini !== null, local: llamaStatus() });
+    res.json({ geminiConfigured: gemini !== null, local: llamaStatus(), codeCheckLimit: config.localAiMinLogprob ?? 'off' });
   });
 
   app.post('/api/gemini', aiRoute(async (request, res) => {
@@ -25,17 +25,19 @@ export function registerRoutes(app: Express) {
       res.json({ text: await askGemini(gemini, request) });
     } catch (error) {
       console.error('Gemini API Error:', error);
-      if ((error as { status?: unknown } | null)?.status === 404) {
+      const status = (error as { status?: unknown } | null)?.status;
+      if (status === 404) {
         res.status(404).json({ error: `Google no longer offers the model ${GEMINI_MODEL}; set SEEC_CLOUD_MODEL in .env to a current one` });
         return;
       }
-      res.status(502).json({ error: errorText(error).trim() || 'Error connecting to Gemini API.' });
+      // The usage limit and a refused key keep their status: the page has its own words for them.
+      res.status(status === 429 || status === 401 || status === 403 ? status : 502).json({ error: errorText(error).trim() || 'Error connecting to Gemini API.' });
     }
   }));
 
   app.post('/api/local-ai', aiRoute(async (request, res) => {
     try {
-      res.json({ text: await askLocalModel(request) });
+      res.json(await askLocalModel(request));
     } catch (error) {
       console.error('Local AI Endpoint Error:', error);
       res.status(503).json({ error: 'Local AI model server is offline or busy.' });

@@ -38,7 +38,7 @@ export const Sidebar = React.memo(({
   addNode: (type: string) => void;
   onDragStart: (event: React.DragEvent, nodeType: string) => void;
 }) => (
-  <div className={cn(
+  <div data-tour="palette" className={cn(
     "border-r border-zinc-800 bg-zinc-900/50 flex flex-col shrink-0 relative",
     !sidebarOpen && "w-12"
   )} style={{ width: sidebarOpen ? sidebarWidth : 48 }}>
@@ -60,7 +60,7 @@ export const Sidebar = React.memo(({
       {sidebarOpen ? <ChevronLeft size={14} /> : <ChevronRight size={14} />}
     </button>
 
-    <div className={cn("flex-1 overflow-y-auto overflow-x-hidden p-4 space-y-6", !sidebarOpen && "px-0 py-4 space-y-4 no-scrollbar")}>
+    <div className={cn("flex-1 overflow-y-auto overflow-x-hidden p-4 space-y-6", sidebarOpen && "[zoom:var(--palette-scale)]", !sidebarOpen && "px-0 py-4 space-y-4 no-scrollbar")}>
       {CATEGORIES.map(({ name, items, Icon: CategoryIcon }) => (
         <div key={name}>
           {sidebarOpen && (

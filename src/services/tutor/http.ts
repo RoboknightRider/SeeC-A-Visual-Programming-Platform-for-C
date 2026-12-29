@@ -1,5 +1,7 @@
-/** Requests to the Python tutor server. */
-const TUTOR_API_URL = String(import.meta.env.VITE_TUTOR_API_URL ?? 'http://127.0.0.1:8000').replace(/\/+$/, '');
+import { TUTOR_OFFLINE_HEADER } from '../../shared/ai';
+
+/** Requests to the Python tutor server. The app server passes them on, so the page needs only its own address. */
+const TUTOR_API_URL = String(import.meta.env.VITE_TUTOR_API_URL ?? '').replace(/\/+$/, '');
 
 export class TutorApiError extends Error {
   constructor(message: string, readonly status?: number) {
@@ -29,6 +31,7 @@ async function tutorFetch(path: string, init: RequestInit): Promise<Response> {
   } catch {
     throw new TutorApiError(init.signal?.aborted ? 'The tutor took too long to answer.' : 'The tutor server is not reachable.');
   }
+  if (response.headers.has(TUTOR_OFFLINE_HEADER)) throw new TutorApiError('The tutor server is not reachable.');
   if (!response.ok) throw await failure(response);
   return response;
 }

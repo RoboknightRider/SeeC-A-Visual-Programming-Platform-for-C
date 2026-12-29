@@ -5,7 +5,7 @@ import { useCopy } from '../../hooks/useCopy';
 import { cn } from '../../lib/utils';
 import { canvasFor } from '../../services/nodeGuide';
 import { Markdown } from '../Markdown';
-import { CodeCheckNote, KnowledgeNote, NodeGuideSteps, NoNodeNote } from '../tutorial/AnswerNotes';
+import { CodeCheckNote, KnowledgeNote, NodeGuideSteps, NoNodeNote, UnsureNote } from '../tutorial/AnswerNotes';
 import { useTutorial } from '../tutorial/TutorialContext';
 import { parseSegments, type Message } from './messages';
 
@@ -95,6 +95,7 @@ function AIMessage({ message, onBuild }: { message: Message; onBuild: BuildOnCan
         <span>{isLocal ? 'Offline AI' : 'Online AI'}</span>
       </div>
 
+      <UnsureNote unsure={details?.unsure} check={details?.codeCheck} />
       <NoNodeNote guide={details?.nodeGuide} />
       <div className="space-y-2">
         {segments.map((segment, index) => (segment.type === 'code'

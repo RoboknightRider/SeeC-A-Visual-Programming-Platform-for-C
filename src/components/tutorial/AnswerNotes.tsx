@@ -48,6 +48,18 @@ export function CodeCheckNote({ check, note }: { check?: CodeCheck | null; note?
   );
 }
 
+/** Above a local answer whose code is likely wrong. */
+export function UnsureNote({ unsure, check }: { unsure?: boolean; check?: CodeCheck | null }) {
+  if (!unsure) return null;
+  return (
+    <p role="alert" className="mb-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-[11px] leading-snug text-amber-300">
+      {check === 'ok' || check === 'fixed'
+        ? "This code compiles, but Offline AI isn't sure it does what you asked. Check what it prints, or ask Online AI."
+        : "Offline AI isn't sure about the code in this answer, so it may be wrong. Run it to check, or ask Online AI."}
+    </p>
+  );
+}
+
 /** Above an answer about something SeeC has no node for (enums, files ...). */
 export function NoNodeNote({ guide }: { guide?: NodeGuide | null }) {
   if (!guide?.missing.length) return null;

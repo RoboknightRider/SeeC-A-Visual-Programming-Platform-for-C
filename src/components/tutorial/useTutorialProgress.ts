@@ -9,23 +9,27 @@ export function useTutorialProgress() {
   const [progress, setProgress] = useState<ProgressStore>(loadProgress);
   useEffect(() => saveProgress(progress), [progress]);
 
+  const isPassed = useCallback((levelId: string) =>
+    Boolean(progress.levels[levelId]?.completed || progress.skipped?.includes(levelId)), [progress]);
+
   const isUnlocked = useCallback((levelId: string) => {
     const level = getLevel(levelId);
     if (!level) return false;
-    if (progress.unlockAll || progress.levels[levelId]?.completed) return true;
-    return level.prerequisites.every(id => progress.levels[id]?.completed);
-  }, [progress]);
+    return progress.unlockAll || isPassed(levelId) || level.prerequisites.every(isPassed);
+  }, [isPassed, progress.unlockAll]);
 
   const lockReason = useCallback((levelId: string) => {
     if (isUnlocked(levelId)) return null;
-    const missing = getLevel(levelId)?.prerequisites.filter(id => !progress.levels[id]?.completed) ?? [];
+    const missing = getLevel(levelId)?.prerequisites.filter(id => !isPassed(id)) ?? [];
     return missing.length ? `Finish ${missing.map(id => getLevel(id)?.displayName ?? id).join(' and ')} first` : null;
-  }, [isUnlocked, progress]);
+  }, [isPassed, isUnlocked]);
 
   // Only today's levels count, each capped at what it is worth now: saved progress can hold a level
   // that was merged into another (Case into Switch) or XP from when a level had more steps.
   const totalXp = useMemo(() => levels.reduce((sum, level) =>
     sum + Math.min(progress.levels[level.id]?.xp ?? 0, levelXp(level)), 0), [levels, progress]);
+
+  const allCompleted = levels.every(level => progress.levels[level.id]?.completed);
 
   const recordCompleted = useCallback((levelId: string, xp: number, hintsUsed: number) => setProgress(prev => {
     const before = prev.levels[levelId];
@@ -38,8 +42,14 @@ export function useTutorialProgress() {
     };
     return { ...prev, levels: { ...prev.levels, [levelId]: record } };
   }), []);
+  const recordSkipped = useCallback((levelId: string) => setProgress(prev =>
+    (prev.skipped?.includes(levelId) ? prev : { ...prev, skipped: [...(prev.skipped ?? []), levelId] })), []);
   const setUnlockAll = useCallback((unlockAll: boolean) => setProgress(prev => ({ ...prev, unlockAll })), []);
+  const completeTour = useCallback(() => setProgress(prev => ({ ...prev, tourDone: true })), []);
   const resetProgress = useCallback(() => setProgress(emptyProgress()), []);
 
-  return { levels, progress, totalXp, isUnlocked, lockReason, recordCompleted, setUnlockAll, resetProgress };
+  return {
+    levels, progress, totalXp, allCompleted, isUnlocked, lockReason, recordCompleted, recordSkipped,
+    setUnlockAll, completeTour, resetProgress,
+  };
 }

@@ -10,8 +10,21 @@ import { compileC } from './toolchain.ts';
 export const PRELUDE_FLAGS = ['-include', 'stdio.h', '-include', 'stdlib.h'];
 
 /** Turns off output buffering at the start of main (on main's own line), so text shows up as it's printed. */
-export const unbufferOutput = (code: string) =>
-  code.replace(/(\bmain\s*\([^)]*\)\s*\{)/, '$1 setvbuf(stdout, NULL, _IONBF, 0); setvbuf(stderr, NULL, _IONBF, 0);');
+const UNBUFFER = ' setvbuf(stdout, NULL, _IONBF, 0); setvbuf(stderr, NULL, _IONBF, 0);';
+export const unbufferOutput = (code: string) => code.replace(/(\bmain\s*\([^)]*\)\s*\{)/, `$1${UNBUFFER}`);
+/** Compiler messages quote the line of main: the learner didn't write that part of it. */
+export const hideUnbuffer = (output: string) => output.split('\n').map((line, i, lines) => {
+  // The ^ under a shortened line moves left with it, and so does the column in "program.c:1:90: error".
+  // A second line under it holds GCC's suggestion, such as a missing ;
+  if (/^ +\| /.test(line) && (lines[i - 1]?.includes(UNBUFFER) || lines[i - 2]?.includes(UNBUFFER))) return line.replace(' '.repeat(UNBUFFER.length), '');
+  const [, source] = lines[i + 1]?.match(/^ *\d+ \| (.*)$/) ?? [];
+  const start = source?.indexOf(UNBUFFER) ?? -1;
+  if (start >= 0) {
+    return line.replace(/^(.*?:\d+:)(\d+)(?=: )/, (_, place, column) => (
+      place + (Number(column) > start + UNBUFFER.length ? Number(column) - UNBUFFER.length : column)));
+  }
+  return line.replace(UNBUFFER, '');
+}).join('\n');
 
 /** Writing to a program that has just exited raises 'error' on its stdin; unhandled, that would
  *  stop the whole server. */
@@ -38,7 +51,7 @@ export async function runProgram(session: ClientSession, code: string) {
     const queuedInput = session.pendingInput ?? [];
     session.pendingInput = null;
     if (compiled.startError) send(session, 'Error', `Compiler error: ${compiled.startError}`);
-    else if (!compiled.ok) send(session, 'Error', `Compilation error:\n${compiled.output}`);
+    else if (!compiled.ok) send(session, 'Error', `Compilation error:\n${hideUnbuffer(compiled.output)}`);
     else startProgram(session, exe, queuedInput.join(''));
   } catch (error) {
     log(`✗ Run failed: ${errorText(error)}`);

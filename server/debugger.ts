@@ -1,9 +1,11 @@
 /** Debug Mode: compiles for debugging, starts GDB, and steps through the program. */
 import fs from 'fs';
 import type { StepMode } from '../src/shared/protocol.ts';
-import { endStep, isInputLine, miReader, runToMain, startGdb, step, takeOutput, type DebugSession } from './gdb.ts';
+import {
+  askVariables, endStep, isInputLine, miReader, runToMain, startGdb, step, takeFrame, takeOutput, type DebugSession,
+} from './gdb.ts';
 import { errorText, log, sanitizeDiagnosticText } from './log.ts';
-import { PRELUDE_FLAGS, ignoreClosedStdin, unbufferOutput } from './runner.ts';
+import { PRELUDE_FLAGS, hideUnbuffer, ignoreClosedStdin, unbufferOutput } from './runner.ts';
 import { beginRequest, requireTool, send, sourceAndExe, stopEverything, type ClientSession } from './session.ts';
 import { compileC } from './toolchain.ts';
 
@@ -15,6 +17,8 @@ const SLOW_STEP_MS = 800;
 
 function reportLine(session: ClientSession, state: 'Paused' | 'Waiting for input', line: number | null) {
   send(session, 'Status', line ? `${state} at line ${line}` : state);
+  // Not while it waits for input: GDB and the program read the same stdin, so the question would be the input.
+  if (state === 'Paused' && session.debug) askVariables(session.debug);
 }
 
 export async function startDebugging(session: ClientSession, code: string) {
@@ -29,7 +33,7 @@ export async function startDebugging(session: ClientSession, code: string) {
     const compiled = await compileC(gccPath, source, exe, ['-g', '-O0', '-Wall', '-Wextra', ...PRELUDE_FLAGS]);
     if (!isCurrent()) return;
     if (compiled.startError) return send(session, 'Error', `Compiler error: ${compiled.startError}`);
-    if (!compiled.ok) return send(session, 'Error', `Debug compilation error:\n${compiled.output}`);
+    if (!compiled.ok) return send(session, 'Error', `Debug compilation error:\n${hideUnbuffer(compiled.output)}`);
 
     const gdbPath = requireTool(session, 'gdb');
     if (gdbPath) openDebugger(session, startGdb(gdbPath, exe, debugCode));
@@ -55,6 +59,8 @@ function openDebugger(session: ClientSession, debug: DebugSession) {
       const { stdout, stderr } = takeOutput(debug);
       if (stdout) send(session, 'Outputs', stdout);
       if (stderr) send(session, 'Error', sanitizeDiagnosticText(stderr));
+      const frame = takeFrame(debug);
+      if (frame) send(session, 'Variables', JSON.stringify(frame));
     });
   }
 

@@ -5,10 +5,10 @@ import {
   sendChat, TUTOR_OFFLINE_TEXT, type ChatProgress, type ChatReply, type LearnerContext, type TutorialLevel, type TutorMessage,
 } from '../../services/tutorApi';
 import { Markdown } from '../Markdown';
-import { CodeCheckNote, GeneratingIndicator, KnowledgeNote, MARKDOWN_CLASSES, NodeGuideSteps, NoNodeNote } from './AnswerNotes';
+import { CodeCheckNote, GeneratingIndicator, KnowledgeNote, MARKDOWN_CLASSES, NodeGuideSteps, NoNodeNote, UnsureNote } from './AnswerNotes';
 import { TutorModeBadge, TutorModeSwitch, useTutorStatus } from './TutorMode';
 
-type ChatEntry = TutorMessage & Pick<ChatReply, 'mode' | 'webLookup' | 'codeCheck' | 'codeNote'>;
+type ChatEntry = TutorMessage & Pick<ChatReply, 'mode' | 'webLookup' | 'codeCheck' | 'codeNote' | 'unsure'>;
 
 /**
  * Each level's tutor chat, kept while the app is open so switching to the Step or Theory tab and
@@ -17,12 +17,14 @@ type ChatEntry = TutorMessage & Pick<ChatReply, 'mode' | 'webLookup' | 'codeChec
  */
 const chatHistory = new Map<string, ChatEntry[]>();
 export const clearTutorChat = (levelId: string) => { chatHistory.delete(levelId); };
+export const clearAllTutorChats = () => chatHistory.clear();
 
 const PROGRESS_LABELS: Partial<Record<ChatProgress['stage'], string>> = { checking: 'Checking the code…', fixing: 'Fixing the code…' };
 
 function Answer({ entry }: { entry: ChatEntry }) {
   return (
     <>
+      <UnsureNote unsure={entry.unsure} check={entry.codeCheck} />
       <NoNodeNote guide={entry.nodeGuide} />
       <div className={MARKDOWN_CLASSES}><Markdown>{entry.content}</Markdown></div>
       {/* Closed in a level: its own steps come first. */}
@@ -92,10 +94,10 @@ export function TutorTab({ level, stepIndex, getContext }: {
     setError(null);
     try {
       const history: TutorMessage[] = next.map(({ role, content, nodeGuide }) => ({ role, content, nodeGuide }));
-      const { reply, source, mode, webLookup, codeCheck, codeNote, nodeGuide } = await sendChat({
+      const { reply, source, mode, webLookup, codeCheck, codeNote, nodeGuide, unsure } = await sendChat({
         level, stepIndex, messages: history, ...getContext(), onProgress: setProgress,
       });
-      setMessages([...next, { role: 'assistant', content: reply, mode, webLookup, codeCheck, codeNote, nodeGuide }]);
+      setMessages([...next, { role: 'assistant', content: reply, mode, webLookup, codeCheck, codeNote, nodeGuide, unsure }]);
       setNote(source === 'local-ai' ? `${TUTOR_OFFLINE_TEXT}, so the app's own AI answered without SeeC's guides.` : null);
       // A cloud request that fell back to the local model means the mode just changed.
       if (mode && status && mode !== status.mode) refreshStatus();

@@ -1,17 +1,17 @@
 /** Asking an AI model from the server: Gemini, or the local model through llama-server. */
 import http from 'http';
 import { GoogleGenAI } from '@google/genai';
-import { SYSTEM_INSTRUCTION, recentMessages, type AIRequest, type ChatMessage } from '../src/shared/ai.ts';
+import { SYSTEM_INSTRUCTION, parseAISettings, recentMessages, type AIRequest, type ChatMessage } from '../src/shared/ai.ts';
 import { config } from './config.ts';
 
 /** SEEC_CLOUD_MODEL sets it for the tutor server too (rag/llm.py). */
 export const GEMINI_MODEL = process.env.SEEC_CLOUD_MODEL?.trim() || 'gemini-3.5-flash-lite';
-const LOCAL_RESPONSE_TOKENS = 512;
+const LOCAL_RESPONSE_TOKENS = { short: 512, normal: 512, detailed: 800 };
 const MAX_SUMMARY_TOKENS = 512;
 
 /** Checks a request body. Malformed history entries are dropped instead of failing later on. */
 export function parseAIRequest(body: unknown): AIRequest | { error: string } {
-  const { prompt, messages, systemInstruction, contextSummary } = (body ?? {}) as Record<string, unknown>;
+  const { prompt, messages, systemInstruction, contextSummary, settings } = (body ?? {}) as Record<string, unknown>;
   if (!prompt || typeof prompt !== 'string') return { error: 'A prompt is required.' };
   const optionalText = (value: unknown) => (typeof value === 'string' ? value : undefined);
   return {
@@ -19,6 +19,7 @@ export function parseAIRequest(body: unknown): AIRequest | { error: string } {
     messages: Array.isArray(messages) ? messages.filter((message) => typeof message?.text === 'string') : [],
     systemInstruction: optionalText(systemInstruction),
     contextSummary: optionalText(contextSummary),
+    settings: parseAISettings(settings),
   };
 }
 
@@ -69,8 +70,8 @@ const cutToTokens = (text: string, tokens: number) => text.slice(0, Math.max(0, 
 
 /** Fits the request into the model's context: the instruction and the question first, then as much
  *  recent history as there is room for, then the summary. */
-function buildLocalMessages(request: AIRequest, contextSize: number): LocalMessage[] {
-  const budget = Math.max(128, contextSize - LOCAL_RESPONSE_TOKENS);
+function buildLocalMessages(request: AIRequest, contextSize: number, responseTokens: number): LocalMessage[] {
+  const budget = Math.max(128, contextSize - responseTokens);
   let used = 0;
 
   const system: LocalMessage[] = [];
@@ -121,11 +122,32 @@ function postJsonWithoutTimeout(url: string, body: unknown): Promise<{ status: n
   });
 }
 
-export async function askLocalModel(request: AIRequest): Promise<string> {
+/** Whether the code in the answer is likely wrong: the average log-probability of the tokens inside its
+ *  ``` blocks is at or below the limit. Same as is_unsure() in rag/llm.py. */
+function isUnsure(tokens: { token: string; logprob: number }[], limit: number | null): boolean {
+  if (limit === null) return false;
+  const inBlock = (text: string) => text.split('```').length % 2 === 0;
+  let text = '';
+  const inside: number[] = [];
+  for (const { token, logprob } of tokens) {
+    const wasOpen = inBlock(text);
+    text += token;
+    if (wasOpen && inBlock(text)) inside.push(logprob);
+  }
+  return inside.length > 0 && inside.reduce((sum, value) => sum + value, 0) / inside.length <= limit;
+}
+
+export async function askLocalModel(request: AIRequest): Promise<{ text: string; unsure: boolean }> {
+  const { answerLength, codeCheckLimit, temperature } = parseAISettings(request.settings);
+  const responseTokens = LOCAL_RESPONSE_TOKENS[answerLength];
+  const limit = codeCheckLimit === 'off' ? null : codeCheckLimit ?? config.localAiMinLogprob;
   const { status, text } = await postJsonWithoutTimeout(`http://127.0.0.1:${config.localAiPort}/v1/chat/completions`, {
-    messages: buildLocalMessages(request, config.localAiContextSize),
-    max_tokens: LOCAL_RESPONSE_TOKENS,
+    messages: buildLocalMessages(request, config.localAiContextSize, responseTokens),
+    max_tokens: responseTokens,
+    temperature,
+    logprobs: true,
   });
   if (status < 200 || status >= 300) throw new Error(`Local AI request failed with status ${status}`);
-  return JSON.parse(text).choices?.[0]?.message?.content || 'No local response generated.';
+  const choice = JSON.parse(text).choices?.[0];
+  return { text: choice?.message?.content || 'No local response generated.', unsure: isUnsure(choice?.logprobs?.content ?? [], limit) };
 }

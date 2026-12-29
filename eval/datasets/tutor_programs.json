@@ -1,0 +1,22 @@
+{
+  "$comment": "Programs a beginner might ask for, marked by running the answer: every `prints` regex must match what it printed (runs of white space count as one space) and no `not` regex may. `tuned`: the tutor was changed after it got this question wrong, so report the others separately. Written for scripts/eval/evaluate_rag_comparison.py.",
+  "version": 1,
+  "items": [
+    {"id": "P1", "question": "Write a C program that prints the numbers 1 to 5, one per line.", "prints": ["^1 2 3 4 5$"], "tuned": true},
+    {"id": "P2", "question": "Write a C program that adds 12 and 30 and prints the sum.", "prints": ["\\b42\\b"]},
+    {"id": "P3", "question": "Write a C program that prints whether 7 is even or odd.", "prints": ["\\bodd\\b"], "not": ["\\beven\\b(?! or odd)"], "tuned": true},
+    {"id": "P4", "question": "Write a C program that finds the largest number in the array {4, 9, 2, 7}.", "prints": ["\\b9\\b\\D*$"]},
+    {"id": "P5", "question": "Write a C program that uses a function that returns the cube of a number, and prints the cube of 3.", "prints": ["\\b27\\b"]},
+    {"id": "P6", "question": "Write a C program that prints a right triangle of stars with 4 rows.", "prints": ["^\\* \\*\\* \\*\\*\\* \\*\\*\\*\\*$|^\\* \\* \\* \\* \\* \\* \\* \\* \\* \\*$"]},
+    {"id": "P7", "question": "Write a C program that reverses the string \"hello\" and prints it.", "prints": ["olleh"]},
+    {"id": "P8", "question": "Write a C program that counts the vowels in \"programming\" and prints the count.", "prints": ["\\b3\\b"]},
+    {"id": "P9", "question": "Write a C program that prints the first 8 Fibonacci numbers.", "prints": ["(?<!\\d)(0\\D+1\\D+1\\D+2\\D+3\\D+5\\D+8\\D+13|1\\D+1\\D+2\\D+3\\D+5\\D+8\\D+13\\D+21)\\D*$"], "tuned": true},
+    {"id": "P10", "question": "Write a C program that checks whether 29 is prime and prints the result.", "prints": ["\\bprime\\b"], "not": ["not (a )?prime"]},
+    {"id": "P11", "question": "Write a C program that prints the multiplication table of 6 up to 12.", "prints": ["\\b6\\b.*\\b12\\b.*\\b18\\b.*\\b60\\b.*\\b66\\b.*\\b72\\b"], "not": ["\\b78\\b"]},
+    {"id": "P12", "question": "Write a C program that prints the sum of the numbers from 1 to 50.", "prints": ["\\b1275\\b"]},
+    {"id": "P13", "question": "Write a C program that prints the even numbers from 10 to 20.", "prints": ["\\b10\\D+12\\D+14\\D+16\\D+18\\D+20\\D*$"], "not": ["\\b(8|11|22)\\b"]},
+    {"id": "P14", "question": "Write a C program that prints the factorial of 7.", "prints": ["\\b5040\\b"]},
+    {"id": "P15", "question": "Write a C program that prints a square of stars with 3 rows and 3 columns.", "prints": ["^\\*\\*\\* \\*\\*\\* \\*\\*\\*$|^(\\* ){8}\\*$"]},
+    {"id": "P16", "question": "Write a C program that converts 25 degrees Celsius to Fahrenheit and prints the result.", "prints": ["\\b77(\\.0+)?\\b"]}
+  ]
+}

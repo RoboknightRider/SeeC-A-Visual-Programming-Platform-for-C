@@ -2,8 +2,8 @@
  * The bridge between the tutorial UI and SeeC's tutor backends. The parts are in ./tutor.
  *
  * Levels and theory are bundled with the app and need no server. Hints, chat and server-side step
- * checks go to the Python tutor server (rag/rag_server.py, `npm run tutor-server`, default
- * http://127.0.0.1:8000, override with VITE_TUTOR_API_URL). It retrieves from the RAG knowledge
+ * checks go to the Python tutor server (rag/rag_server.py, `npm run tutor-server`) through the app
+ * server (server/tutorProxy.ts); VITE_TUTOR_API_URL names another address. It retrieves from the RAG knowledge
  * base and asks an AI model. When it is not running:
  *   hints  -> the step's authored hint, or one built from the step
  *   chat   -> the app server's own AI routes (no retrieval)

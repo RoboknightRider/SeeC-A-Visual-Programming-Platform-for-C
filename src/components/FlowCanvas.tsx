@@ -20,16 +20,21 @@ import {
 } from '@xyflow/react';
 import { EyeOff, Map as MapIcon } from 'lucide-react';
 import { useStableCallback } from '../hooks/useStableCallback';
-import { generateCCode } from '../services/codeGenerator';
+import { generateCCode, nodeAtLine } from '../services/codeGenerator';
 import { parseCodeToNodes } from '../services/codeParser';
-import { GRID_SIZE, layoutCodeLike, snapToGrid } from '../services/flowLayout';
+import { GRID_SIZE, handleSides, layoutCodeLike, snapToGrid } from '../services/flowLayout';
+import { useSettings } from '../services/settings';
+import type { DebugFrame } from '../shared/protocol';
 import { CanvasToolbar } from './canvas/CanvasToolbar';
 import { canConnect, duplicateFlow, newId, projectJson, readFlow, selectionOf, type FlowSnapshot } from './canvas/flowData';
 import { useCanvasShortcuts } from './canvas/useCanvasShortcuts';
 import { useCanvasView } from './canvas/useCanvasView';
 import { useFlowHistory } from './canvas/useFlowHistory';
+import { DebugVariables } from './canvas/DebugVariables';
+import { NodeMark } from './canvas/NodeMark';
 import { BaseNode, NODE_REGISTRY } from './Nodes';
 import { useTutorialCanvasBridge } from './tutorial/TutorialContext';
+import { programNodeIds } from './tutorial/validation/canvasModel';
 import type { FlowLoadOptions, TutorialFlowActions } from './tutorial/types';
 
 export type FlowCanvasActions = TutorialFlowActions & {
@@ -43,12 +48,15 @@ interface FlowCanvasProps {
   onCodeChange: (code: string) => void;
   onNodesCountChange: (count: number) => void;
   editingDisabled: boolean;
+  /** Where the debugger is, else null. */
+  debug: { code: string; line: number; frame: DebugFrame | null } | null;
   registerActions: (actions: FlowCanvasActions | null) => void;
 }
 
 const NODE_TYPES = Object.fromEntries(Object.keys(NODE_REGISTRY).map(type => [type, BaseNode]));
 const EDGE_STYLE = { strokeWidth: 2, stroke: '#52525b' };
-const EDGE_OPTIONS = { type: 'smoothstep', style: EDGE_STYLE };
+/** `offset`: how far a wire runs straight out of a port. Under half the layout's gap, or it would double back between neighbours. */
+const EDGE_OPTIONS = { type: 'smoothstep', style: EDGE_STYLE, pathOptions: { offset: 10 } };
 const SNAP_GRID: [number, number] = [GRID_SIZE, GRID_SIZE];
 const DELETE_KEYS = ['Backspace', 'Delete'];
 /** Marks nodes on the clipboard, so other copied text is never pasted as nodes. */
@@ -59,11 +67,12 @@ const allowDrop = (event: React.DragEvent) => {
   event.dataTransfer.dropEffect = 'move';
 };
 
-export const FlowCanvas = React.memo(({ onCodeChange, onNodesCountChange, editingDisabled, registerActions }: FlowCanvasProps) => {
+export const FlowCanvas = React.memo(({ onCodeChange, onNodesCountChange, editingDisabled, debug, registerActions }: FlowCanvasProps) => {
   const { screenToFlowPosition, deleteElements, getNodes, getEdges } = useReactFlow();
   const view = useCanvasView();
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
+  const { nodeLayout } = useSettings();
   const [showMiniMap, setShowMiniMap] = useState(true);
   const nodesInitialized = useNodesInitialized();
   // Lets the tutorial validate steps; null when no TutorialProvider is mounted.
@@ -171,6 +180,7 @@ export const FlowCanvas = React.memo(({ onCodeChange, onNodesCountChange, editin
       id: newId(),
       type,
       position: { x: snapToGrid(position.x), y: snapToGrid(position.y) },
+      ...handleSides(nodeLayout),
       data: { label: item.label, type, ...item.defaultData },
     });
     setNodes(nextNodes);
@@ -200,10 +210,23 @@ export const FlowCanvas = React.memo(({ onCodeChange, onNodesCountChange, editin
   const autoLayout = useStableCallback((options: FlowLoadOptions = {}, undoable = true) => {
     if (editingDisabled) return;
     if (undoable) recordHistory();
-    const laidOut = layoutCodeLike(getNodes(), getEdges());
-    applyFlow({ nodes: laidOut.nodes, edges: [...laidOut.edges] });
-    setTimeout(() => view.fit(options), 50);
+    const before = new Map(getNodes().map(node => [node.id, `${node.sourcePosition} ${node.targetPosition}`]));
+    const laidOut = layoutCodeLike(getNodes(), getEdges(), nodeLayout);
+    // Without its size React Flow measures a node again: its handles are on other sides now, also
+    // those of nodes outside the view.
+    const nodes = laidOut.nodes.map(node =>
+      (before.get(node.id) === `${node.sourcePosition} ${node.targetPosition}` ? node : { ...node, measured: undefined }));
+    applyFlow({ nodes, edges: [...laidOut.edges] });
+    view.whenMeasured(nodes.map(node => node.id), () => view.fit(options));
   });
+
+  // Choosing the other layout in Settings rearranges the canvas (once it's unlocked).
+  const shownLayoutRef = useRef(nodeLayout);
+  useEffect(() => {
+    if (editingDisabled || shownLayoutRef.current === nodeLayout) return;
+    shownLayoutRef.current = nodeLayout;
+    if (getNodes().length) autoLayout();
+  }, [nodeLayout, editingDisabled, autoLayout, getNodes]);
 
   const copySelection = useStableCallback(async () => {
     const selection = selectionOf(getFlow());
@@ -248,7 +271,11 @@ export const FlowCanvas = React.memo(({ onCodeChange, onNodesCountChange, editin
     applyFlow({ nodes: [], edges: [] });
   });
 
-  useCanvasShortcuts({ disabled: editingDisabled, undo, redo, copy: copySelection, paste: pasteSelection });
+  const selectAll = useStableCallback(() => {
+    setNodes(current => current.map(node => (node.selected ? node : { ...node, selected: true })));
+  });
+
+  useCanvasShortcuts({ disabled: editingDisabled, undo, redo, copy: copySelection, paste: pasteSelection, selectAll });
 
   // ----- Replacing the whole canvas -----
   /**
@@ -329,10 +356,30 @@ export const FlowCanvas = React.memo(({ onCodeChange, onNodesCountChange, editin
     autoLayout();
   }, [nodesInitialized, nodes.length, autoLayout]);
 
+  // ----- Marks on nodes -----
+  // The same array as long as the same nodes are loose, so dragging a node redraws nothing here.
+  const looseKey = useMemo(() => {
+    const inProgram = programNodeIds({ nodes, edges });
+    return nodes.filter(node => !inProgram.has(node.id)).map(node => node.id).join('\n');
+  }, [nodes, edges]);
+  const looseIds = useMemo(() => (looseKey ? looseKey.split('\n') : []), [looseKey]);
+
+  const debugCode = debug?.code;
+  const debugLine = debug?.line;
+  // The canvas is locked while debugging, so its nodes can't change in between.
+  const activeNodeId = useMemo(() => {
+    if (debugCode === undefined || debugLine === undefined) return null;
+    const flow = getFlow();
+    return nodeAtLine(flow.nodes, flow.edges, debugCode, debugLine);
+  }, [debugCode, debugLine, getFlow]);
+  useEffect(() => { if (activeNodeId) view.reveal(activeNodeId); }, [activeNodeId, view]);
+
   const miniMapLabel = showMiniMap ? 'Hide minimap' : 'Show minimap';
 
   return (
     <div className="seec-flow-canvas relative h-full w-full">
+      <NodeMark ids={looseIds} label="Not connected" color="rgb(249 115 22)" line="dashed" />
+      <NodeMark ids={activeNodeId ? [activeNodeId] : []} label="Active" color="rgb(16 185 129)" line="solid" />
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -352,6 +399,7 @@ export const FlowCanvas = React.memo(({ onCodeChange, onNodesCountChange, editin
         connectionLineType={ConnectionLineType.SmoothStep}
         connectionLineStyle={EDGE_STYLE}
         fitView
+        minZoom={0.2} // a long program still fits on the canvas
         snapToGrid={true}
         snapGrid={SNAP_GRID}
         onlyRenderVisibleElements={true}
@@ -376,7 +424,7 @@ export const FlowCanvas = React.memo(({ onCodeChange, onNodesCountChange, editin
         </Controls>
         {showMiniMap && <MiniMap />}
 
-        <Panel position="top-right" className="flex gap-2">
+        <Panel position="top-right" className="flex flex-col items-end gap-2">
           <CanvasToolbar
             disabled={editingDisabled}
             onLayout={() => autoLayout()}
@@ -387,6 +435,8 @@ export const FlowCanvas = React.memo(({ onCodeChange, onNodesCountChange, editin
             onDelete={deleteSelection}
             onClear={clearCanvas}
           />
+          {/* On this side: the tutorial's guide card opens on the left. */}
+          {debug?.frame && <DebugVariables frame={debug.frame} />}
         </Panel>
       </ReactFlow>
     </div>

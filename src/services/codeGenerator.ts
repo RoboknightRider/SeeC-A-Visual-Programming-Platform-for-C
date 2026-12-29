@@ -46,9 +46,45 @@ function autoIncludes(code: string, ownFunctions: Set<string>): string {
  * @param edges Array of React Flow edges
  * @returns Generated C code string
  */
-export function generateCCode(nodes: Node[], edges: Edge[]): string {
+export const generateCCode = (nodes: Node[], edges: Edge[]) => generate(nodes, edges);
+
+/** Goes around the code a node wrote, so its lines can be found (see nodeAtLine). */
+type Mark = (node: Node, code: string) => string;
+const NO_MARKS: Mark = (_, code) => code;
+
+// Private-use characters: they never appear in a program, and no pattern here looks for them.
+const MARK_START = '\uE000';
+const MARK_END = '\uE001';
+const FIRST_NODE_MARK = 0xE100;
+const MARKS_RE = /\uE000[\uE100-\uF8FF]|\uE001/g;
+
+/**
+ * The node that wrote line `line` (from 1) of `code`; of nodes inside each other, the innermost.
+ * Null when there is none, or when `code` isn't what these nodes generate (edited in the Code panel).
+ */
+export function nodeAtLine(nodes: Node[], edges: Edge[], code: string, line: number): string | null {
+  const numbers = new Map(nodes.map((node, i) => [node.id, i]));
+  const marked = generate(nodes, edges, (node, text) =>
+    `${MARK_START}${String.fromCharCode(FIRST_NODE_MARK + numbers.get(node.id)!)}${text}${MARK_END}`);
+  if (marked.replace(MARKS_RE, '') !== code) return null;
+
+  const open: number[] = [];
+  let found: number | null = null;
+  let current = 1;
+  for (let i = 0; i < marked.length && current <= line; i++) {
+    const char = marked[i];
+    if (char === MARK_START) open.push(marked.charCodeAt(++i) - FIRST_NODE_MARK);
+    else if (char === MARK_END) open.pop();
+    else if (char === '\n') current++;
+    // The end of the line decides: "} else {" is the Else's, not the If's before it.
+    else if (current === line && char.trim()) found = open.at(-1) ?? null;
+  }
+  return found === null ? null : nodes[found]?.id ?? null;
+}
+
+function generate(nodes: Node[], edges: Edge[], mark = NO_MARKS): string {
   const ownFunctions = new Set(nodes.filter(n => n.data.type === 'function-def').map(n => readField(n, 'varName').trim()));
-  const program = generateProgram(nodes, edges);
+  const program = generateProgram(nodes, edges, mark);
   const added = autoIncludes(program, ownFunctions);
   if (!added) return program;
   // After the learner's own includes, before #defines and code.
@@ -60,7 +96,7 @@ export function generateCCode(nodes: Node[], edges: Edge[]): string {
   return `${head ? `${head}\n` : ''}${added}${head || /^\s*#/.test(rest) ? '' : '\n'}${rest}`;
 }
 
-function generateProgram(nodes: Node[], edges: Edge[]): string {
+function generateProgram(nodes: Node[], edges: Edge[], mark: Mark): string {
   const ofType = (type: string) => nodes.filter(n => n.data.type === type);
   const nodeById = new Map(nodes.map(n => [n.id, n]));
   const visited = new Set<string>();
@@ -78,7 +114,7 @@ function generateProgram(nodes: Node[], edges: Edge[]): string {
       visited.add(id);
       const node = nodeById.get(id);
       if (!node) break;
-      code += codeOf(node, indentLevel);
+      code += mark(node, codeOf(node, indentLevel));
       id = edges.find(e => e.source === node.id && (e.sourceHandle === 'next' || !e.sourceHandle))?.target;
     }
     return code;
@@ -104,7 +140,7 @@ function generateProgram(nodes: Node[], edges: Edge[]): string {
 
   // 4. Function definitions, with a declaration for the ones that need it.
   const functions = orderFunctions(
-    ofType('function-def').map(node => ({ name: readField(node, 'varName').trim(), text: codeOf(node, 0) })), globals);
+    ofType('function-def').map(node => ({ name: readField(node, 'varName').trim(), text: codeOf(node, 0), node })), globals, mark);
   globals += functions.declarations;
   if (globals) code += `${globals}\n`;
   code += functions.definitions;
@@ -118,12 +154,13 @@ function generateProgram(nodes: Node[], edges: Edge[]): string {
   // Ensure main returns 0 if its own body has no return statement
   // (returns inside other function definitions must not suppress this).
   const ending = /\breturn\b/.test(codeOnly(mainBody)) ? '' : '    return 0;\n';
-  return `${code}int main(${readField(mainNode, 'params')}) {\n${mainBody}${ending}}\n`;
+  return `${code}${mark(mainNode, `int main(${readField(mainNode, 'params')}) {\n${mainBody}${ending}}\n`)}`;
 }
 
 interface FunctionCode {
   name: string;
   text: string;
+  node: Node;
 }
 
 /**
@@ -131,7 +168,7 @@ interface FunctionCode {
  * order the nodes were placed in. Of two functions that call each other, the one written second is
  * declared first.
  */
-function orderFunctions(functions: FunctionCode[], globals: string): { declarations: string; definitions: string } {
+function orderFunctions(functions: FunctionCode[], globals: string, mark: Mark): { declarations: string; definitions: string } {
   const callTo = (name: string, end = '') => new RegExp(`\\b${name.replace(/\W/g, '\\$&')}\\s*\\(${end}`);
   const started = new Set<FunctionCode>();
   const finished = new Set<FunctionCode>();
@@ -148,7 +185,7 @@ function orderFunctions(functions: FunctionCode[], globals: string): { declarati
       if (started.has(other) && !finished.has(other)) declarations += `${other.text.slice(0, other.text.indexOf(' {\n'))};\n`;
       else write(other);
     }
-    definitions += fn.text;
+    definitions += mark(fn.node, fn.text);
     finished.add(fn);
   };
   functions.forEach(write);

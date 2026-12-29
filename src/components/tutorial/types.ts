@@ -2,6 +2,7 @@ import type { Connection, Edge, EdgeChange, Node, NodeChange } from '@xyflow/rea
 import type { RunReport, RunStage, TutorialLevel, TutorialStep } from '../../services/tutorApi';
 import type { FlowSnapshot } from '../canvas/flowData';
 import type { ReservedSpace } from '../canvas/useCanvasView';
+import type { Wire } from './validation/stepRules';
 
 /** The reserved space is what fitted nodes must stay clear of. */
 export interface FlowLoadOptions extends ReservedSpace {
@@ -32,7 +33,7 @@ export interface TerminalBridge {
 }
 
 export interface LevelProgress { completed: boolean; xp: number; hintsUsed: number; completedAt?: string }
-export interface ProgressStore { version: 1; levels: Record<string, LevelProgress>; unlockAll: boolean }
+export interface ProgressStore { version: 1; levels: Record<string, LevelProgress>; unlockAll: boolean; /** Levels passed over with Skip level: not finished, but they no longer lock the ones after them. */ skipped?: string[]; /** Level 0, the look around the screen, was finished. */ tourDone?: boolean }
 
 export type Feedback = { tone: 'info' | 'success' | 'warning'; text: string } | null;
 /** A Run from the top bar (App.tsx). `errorText` = the compiler or runtime error shown in the terminal. */
@@ -53,6 +54,8 @@ export interface TutorialState {
   levels: TutorialLevel[];
   progress: ProgressStore;
   totalXp: number;
+  /** Every level is finished: the certificate can be had. */
+  allCompleted: boolean;
   activeLevel: TutorialLevel | null;
   stepIndex: number;
   currentStep: TutorialStep | null;
@@ -65,7 +68,13 @@ export interface TutorialState {
   lastAction: string | null;
   /** CSS selector of the element to spotlight, with {{nodeId}} resolved (null = nothing to show). */
   targetSelector: string | null;
+  /** In a connect step: the connection to draw next. `targetSelector` then matches both its ends. */
+  targetWire: Wire | null;
   selectorOpen: boolean;
+  /** The welcome card: open on the first visit and after a progress reset. */
+  welcomeOpen: boolean;
+  /** Level 0, the look around the screen, is showing. */
+  tourOpen: boolean;
   isUnlocked: (levelId: string) => boolean;
   lockReason: (levelId: string) => string | null;
   /** Result of the last Check Step / Run & check for the current step. */
@@ -92,7 +101,8 @@ export interface TutorialActions {
   previousStep: () => void;
   /** Forward over a step already finished earlier in this run. */
   nextStep: () => void;
-  skipStep: () => void;
+  /** On to the next level. This one stays unfinished. */
+  skipLevel: () => void;
   /** Puts the canvas back the way it was when this step began. XP and finished levels are kept. */
   resetStep: () => void;
   registerTerminal: (terminal: TerminalBridge | null) => void;
@@ -100,7 +110,14 @@ export interface TutorialActions {
   openLevelSelector: () => void;
   closeLevelSelector: () => void;
   setUnlockAll: (unlockAll: boolean) => void;
-  resetProgress: () => void;
+  /** Back to a first visit: no XP or finished levels, no level in progress, welcome card open. False while a program is running. */
+  resetProgress: () => boolean;
+  closeWelcome: () => void;
+  /** Opens Level 0 with a small program on the canvas. False while a program is running. */
+  startTour: () => boolean;
+  /** Closes it and brings the learner's own canvas back. False while a program is running. */
+  closeTour: () => boolean;
+  completeTour: () => void;
   reportRunResult: (result: RunResult) => void;
   reportGuideCardRect: (rect: GuideCardRect | null) => void;
   /** Checks the current step on the tutor server (execute steps compile and run `code`). */

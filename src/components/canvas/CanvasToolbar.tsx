@@ -34,7 +34,7 @@ export function CanvasToolbar({ disabled, onLayout, onUndo, onRedo, onCopy, onPa
     [{ title: 'Clear Canvas', Icon: Trash2, onClick: onClear, danger: true }],
   ];
   return (
-    <div className="bg-zinc-900/80 backdrop-blur-md border border-zinc-800 p-2 rounded-lg flex gap-2">
+    <div data-tour="canvas-tools" className="bg-zinc-900/80 backdrop-blur-md border border-zinc-800 p-2 rounded-lg flex gap-2">
       {groups.map((tools, i) => (
         <Fragment key={i}>
           {i > 0 && <div className="w-px h-4 bg-zinc-800 my-auto mx-1" />}

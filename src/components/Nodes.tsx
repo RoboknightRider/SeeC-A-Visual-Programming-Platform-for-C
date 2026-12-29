@@ -65,6 +65,8 @@ export interface NodeField {
   placeholder?: string;
   options?: string[];
   className?: string;
+  /** Always a C string: the double quotes are added when the learner types the text without them. */
+  quoted?: boolean;
 }
 
 export interface NodeRegistryItem {
@@ -356,7 +358,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
     layout: 'horizontal',
     defaultData: { value: '"Hello World\\n"', params: '' },
     fields: [
-      { key: 'value', label: 'Format String', type: 'text', placeholder: '"%d"' },
+      { key: 'value', label: 'Format String', type: 'text', placeholder: '"%d"', quoted: true },
       { key: 'params', label: 'Arguments', type: 'text', placeholder: 'x, y' }
     ],
     syntax: [
@@ -382,7 +384,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
     layout: 'horizontal',
     defaultData: { value: '"%d"', params: '&x' },
     fields: [
-      { key: 'value', label: 'Format String', type: 'text', placeholder: '"%d"' },
+      { key: 'value', label: 'Format String', type: 'text', placeholder: '"%d"', quoted: true },
       { key: 'params', label: 'Arguments', type: 'text', placeholder: '&x, &y' }
     ],
     syntax: 'scanf({{value}}, {{params}});',

@@ -1,6 +1,7 @@
 import { askAI } from '../codingAgent';
+import { getAISettings } from '../settings';
 import { buildNodeGuide, withoutWiring, type NodeGuide } from '../nodeGuide';
-import type { LearnerContext } from './hints';
+import { trimContext, type LearnerContext } from './hints';
 import { TutorApiError, isNdjson, isUnreachable, ndjsonEvents, postForEvents } from './http';
 import type { TutorialLevel } from './levels';
 import { TUTOR_OFFLINE_TEXT, getTutorPreference, type TutorPreference } from './status';
@@ -31,6 +32,8 @@ export interface ChatReply {
    *  'failed' = it doesn't (`codeNote` says why). Missing or null = nothing to check. */
   codeCheck?: CodeCheck | null;
   codeNote?: string;
+  /** The code in the local answer is likely wrong: the model gave it a low log-probability. */
+  unsure?: boolean;
   /** How to build the answer's program with SeeC's nodes, or what SeeC has no node for (see nodeGuide.ts). */
   nodeGuide?: NodeGuide | null;
 }
@@ -59,8 +62,8 @@ type ChatEvent =
   | ({ event: 'result' } & ChatReply);
 
 /** Asks the tutor server and reports the answer as the local model writes it. */
-async function streamChat(body: object, onProgress: (progress: ChatProgress) => void): Promise<ChatReply> {
-  const response = await postForEvents('/api/tutor/chat', body);
+async function streamChat(body: object, onProgress: (progress: ChatProgress) => void, signal?: AbortSignal): Promise<ChatReply> {
+  const response = await postForEvents('/api/tutor/chat', body, signal);
   if (!isNdjson(response)) return await response.json() as ChatReply; // an older tutor server
   const progress: ChatProgress = { text: '', stage: 'writing' };
   try {
@@ -88,6 +91,8 @@ type ChatArgs = LearnerContext & {
   /** Which AI to use; the Tutor tab's own choice when left out. */
   mode?: TutorPreference;
   onProgress?: (progress: ChatProgress) => void;
+  /** Stops the answer; the offline model is then free for the next question. */
+  signal?: AbortSignal;
 };
 
 /** Asks the tutor: for the Tutor tab (with the level and step) and the main Chat (without). */
@@ -106,20 +111,19 @@ export async function sendChat(args: ChatArgs): Promise<ChatReply> {
 }
 
 async function askTutor(args: ChatArgs): Promise<ChatReply> {
-  const { level, stepIndex, canvas, mode = getTutorPreference(), onProgress } = args;
-  const code = args.code.slice(0, 50_000);
-  const compilerErrors = args.compilerErrors.slice(-3000);
+  const { level, stepIndex, mode = getTutorPreference(), onProgress, signal } = args;
+  const { code, canvas, compilerErrors } = trimContext(args);
   const messages = args.messages.slice(-12).map(m => ({
     role: m.role,
     content: [m.content, ...(m.nodeGuide?.steps.length ? ['Node steps SeeC showed for it:', ...m.nodeGuide.steps] : [])].join('\n').slice(0, MAX_MESSAGE_CHARS),
   }));
   try {
     return await streamChat({
-      levelId: level?.id ?? null, stepIndex: stepIndex ?? null, messages, code, canvas, compilerErrors, tutorMode: mode,
-    }, onProgress ?? (() => {}));
+      levelId: level?.id ?? null, stepIndex: stepIndex ?? null, messages, code, canvas, compilerErrors, tutorMode: mode, settings: getAISettings(),
+    }, onProgress ?? (() => {}), signal);
   } catch (error) {
     // The tutor server answered with an error (e.g. 503 "model unavailable: not enough memory"): show it.
-    if (!isUnreachable(error)) throw error;
+    if (signal?.aborted || !isUnreachable(error)) throw error;
     return askAppAI(messages, { level, stepIndex, code, canvas, compilerErrors, mode });
   }
 }
@@ -127,7 +131,7 @@ async function askTutor(args: ChatArgs): Promise<ChatReply> {
 /** When the Python tutor server isn't running: the app server's AI, without lessons or guide cards. */
 async function askAppAI(
   messages: { role: TutorMessage['role']; content: string }[],
-  { level, stepIndex, code, canvas, compilerErrors, mode }: Omit<ChatArgs, 'messages' | 'onProgress'>,
+  { level, stepIndex, code, canvas, compilerErrors, mode }: Omit<ChatArgs, 'messages' | 'onProgress' | 'signal'>,
 ): Promise<ChatReply> {
   const step = level && stepIndex != null ? level.tutorialSteps[stepIndex] : undefined;
   const context = [
@@ -142,5 +146,5 @@ async function askAppAI(
     messages.slice(0, -1).map(m => ({ sender: m.role === 'user' ? 'user' : 'ai', text: m.content })),
     mode === 'local' ? 'local' : 'gemini', context);
   if (answer.failed) throw new TutorApiError(`${TUTOR_OFFLINE_TEXT}, and the app's own AI didn't answer either.`);
-  return { reply: answer.text, source: 'local-ai', mode: answer.usedProvider === 'local' ? 'local' : 'cloud' };
+  return { reply: answer.text, source: 'local-ai', mode: answer.usedProvider === 'local' ? 'local' : 'cloud', unsure: answer.unsure };
 }

@@ -39,7 +39,7 @@ import threading
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Literal
+from typing import Annotated, Any, Callable, Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -49,8 +49,8 @@ from pydantic import BaseModel, Field
 import answer_check
 import compiler
 from error_reply import compile_error_reply
-from guide_cards import COVERED, GuideCards
-from llm import LLM_BACKEND, LLMUnavailable, Tutor, fit_to_context
+from guide_cards import COVERED, NUMBER_RE, RELATED, GuideCards
+from llm import LLM_BACKEND, MIN_LOGPROB, TEMPERATURE, LLMUnavailable, Token, Tutor, fit_to_context, is_unsure
 from rag_pipeline import Retriever, _cut, env_value
 from steps import (
     ValidateStepRequest, check_canvas_step, describe_step, execute_result, get_level, get_step, levels, static_hint,
@@ -73,6 +73,14 @@ HINT_MAX_TOKENS = 150
 # The local model writes slowly on a laptop CPU, so its answers are kept a bit shorter.
 CHAT_MAX_TOKENS = 700
 CHAT_MAX_TOKENS_LOCAL = 420
+DETAILED_MAX_TOKENS = 1000     # the same two for a "detailed" answer
+DETAILED_MAX_TOKENS_LOCAL = 600
+# The learner's choice of answer length, told to the model; src/shared/ai.ts says the same.
+LENGTH_NOTES = {
+    "short": "Keep the explanation short: at most 80 words. If the question asks for a program, still write the whole program.",
+    "normal": "",
+    "detailed": "Explain this in more detail than usual, in up to 350 words.",
+}
 FIX_MAX_TOKENS = 260           # a corrected program, when the code in an answer doesn't compile
 RAG_CHUNKS = 2                 # passages retrieved per question
 RAG_CHUNK_CHARS = 450          # each passage trimmed to this
@@ -110,6 +118,21 @@ CHAT_SYSTEM_PROMPT = (
 # --------------------------------------------------------------------------- #
 # Requests
 # --------------------------------------------------------------------------- #
+class AISettings(BaseModel):
+    """What the learner tuned in the app's Settings (AISettings in src/shared/ai.ts)."""
+    answerLength: Literal["short", "normal", "detailed"] = "normal"
+    codeCheckLimit: Annotated[float, Field(ge=-10, lt=0)] | Literal["off"] | None = None  # None = MIN_LOGPROB
+    temperature: float = Field(default=TEMPERATURE, ge=0, le=1)
+    guideCards: bool = True
+    webLookup: bool = True
+
+    def code_limit(self) -> float | None:
+        """For is_unsure()."""
+        if self.codeCheckLimit == "off":
+            return None
+        return MIN_LOGPROB if self.codeCheckLimit is None else self.codeCheckLimit
+
+
 class LearnerContext(BaseModel):
     """What the learner's canvas and last run look like, sent with hints and chat."""
     code: str = Field(default="", max_length=compiler.MAX_SOURCE_BYTES)
@@ -117,6 +140,7 @@ class LearnerContext(BaseModel):
     compilerErrors: str = Field(default="", max_length=4000)    # last compile/run failure, if any
     # The learner's choice in the Tutor tab: "auto" (Online mode when it works, else local) or "local".
     tutorMode: Literal["auto", "local"] = "auto"
+    settings: AISettings = Field(default_factory=AISettings)
 
     def prompt_lines(self, roomy: bool = False) -> list[str]:
         """`roomy`: for Online mode, which reads a long program without slowing down."""
@@ -177,9 +201,32 @@ def chat_prefix() -> str:
     return "\n".join(filter(None, [CHAT_SYSTEM_PROMPT, guides.names_line()]))
 
 
+def covering_card(matches: list):
+    """A guide card that can stand in for the model's answer, or None."""
+    return next((m.entry for m in matches if m.entry.answer and m.coverage >= COVERED and m.exact >= 0.5), None)
+
+
 def good_guides(matches: list) -> list:
-    """The best guide card, plus a second one if it matches nearly as well ([] when none covers the topic)."""
-    return [m for m in matches if m.coverage >= COVERED and m.score >= 0.8 * matches[0].score]
+    """The best guide card, plus a second one if it matches nearly as well ([] when none covers the topic).
+    A whole program that only shares a few words with the question is left out: the small model would
+    copy it ("print 1 to 5, one per line" gave a triangle of stars)."""
+    return [m for m in matches if m.coverage >= COVERED and m.score >= 0.8 * matches[0].score
+            and (m.entry.kind != "recipe" or m.exact >= RELATED)]
+
+
+def other_numbers(question: str, cards: list) -> list[str]:
+    """The question's numbers that the best card's own example doesn't use ([] when it has no example)."""
+    if not cards or "```" not in cards[0].entry.context:
+        return []
+    return [n for n in dict.fromkeys(NUMBER_RE.findall(question)) if n not in cards[0].entry.numbers]
+
+
+def copies_example(reply: str, card_text: str) -> bool:
+    """Whether a program in the reply is the reference example, unchanged."""
+    def programs(text: str) -> set[str]:
+        return {re.sub(r"\s+", "", block[1]) for block in answer_check.BLOCK_RE.finditer(text)
+                if answer_check.MAIN_RE.search(block[1])}
+    return bool(programs(reply) & programs(card_text))
 
 
 def guide_context(good: list, online: bool = False) -> str:
@@ -251,13 +298,25 @@ def theory(level_id: str) -> dict[str, Any]:
 Emit = Callable[[dict[str, Any]], None]  # sends one event of a streamed answer
 
 
+class ClientGone(BaseException):
+    """The browser closed the connection. Not an Exception, so nothing on the way treats it as a failed answer."""
+
+
 def _event_stream(work: Callable[[Emit], None]) -> StreamingResponse:
     """NDJSON lines from `work(emit)`, sent as they come."""
     events: queue.Queue[dict[str, Any] | None] = queue.Queue()
+    gone = threading.Event()  # the browser stopped listening
+
+    def emit(event: dict[str, Any]) -> None:
+        if gone.is_set():
+            raise ClientGone  # ends the model's answer too, so the next question needn't wait for it
+        events.put(event)
 
     def run() -> None:
         try:
-            work(events.put)
+            work(emit)
+        except ClientGone:
+            log.info("the answer was stopped: the browser no longer wants it")
         except HTTPException as exc:
             events.put({"event": "error", "status": exc.status_code, "message": exc.detail})
         except Exception as exc:  # never leave the client waiting on a dead stream
@@ -272,7 +331,14 @@ def _event_stream(work: Callable[[Emit], None]) -> StreamingResponse:
         while (event := events.get()) is not None:
             yield json.dumps(event) + "\n"
 
-    return StreamingResponse(lines(), media_type="application/x-ndjson", headers={"Cache-Control": "no-cache"})
+    class EventResponse(StreamingResponse):
+        async def __call__(self, scope, receive, send) -> None:
+            try:
+                await super().__call__(scope, receive, send)
+            finally:  # everything was sent, or the browser closed the connection
+                gone.set()
+
+    return EventResponse(lines(), media_type="application/x-ndjson", headers={"Cache-Control": "no-cache"})
 
 
 @app.post("/api/tutor/hint")
@@ -298,9 +364,14 @@ def hint(req: HintRequest) -> dict[str, Any]:
     reference = Retriever.build_context(chunks, RAG_CHUNKS * RAG_CHUNK_CHARS, per_chunk=RAG_CHUNK_CHARS)
     messages = [{"role": "system", "content": f"{SYSTEM_PROMPT}\n\nReference material:\n{reference}"},
                 {"role": "user", "content": prompt}]
+    tokens: list[Token] = []
     try:
         text, mode = tutor.ask(messages, max_tokens=HINT_MAX_TOKENS, deadline_s=HINT_DEADLINE_S,
-                               cloud_timeout_s=HINT_CLOUD_TIMEOUT_S, prefer=req.tutorMode)
+                               cloud_timeout_s=HINT_CLOUD_TIMEOUT_S, prefer=req.tutorMode, tokens=tokens,
+                               temperature=req.settings.temperature)
+        if mode == "local" and is_unsure(tokens, req.settings.code_limit()):
+            return {"hint": fallback, "source": "static", "mode": "written",
+                    "notice": "Offline AI wasn't sure of its answer, so this is the step's written hint."}
         return {"hint": text, "source": "ai", "mode": mode}
     except LLMUnavailable as exc:
         log.info("hint fell back to written text: %s", exc)
@@ -332,16 +403,18 @@ def answer_chat(req: ChatRequest, level: dict[str, Any] | None, emit: Emit) -> d
 def answer_online(req: ChatRequest, level: dict[str, Any] | None, question: str) -> dict[str, Any]:
     found = find_knowledge(req, question, guides.find(question, k=GUIDE_ONLINE), online=True)
     messages = chat_messages(req, level, question, found, online=True)
-    reply, mode = tutor.ask(messages, max_tokens=CHAT_MAX_TOKENS, deadline_s=CHAT_DEADLINE_S,
+    max_tokens = DETAILED_MAX_TOKENS if req.settings.answerLength == "detailed" else CHAT_MAX_TOKENS
+    reply, mode = tutor.ask(messages, max_tokens=max_tokens, deadline_s=CHAT_DEADLINE_S,
                             cloud_timeout_s=CHAT_CLOUD_TIMEOUT_S, prefer="cloud")
-    return {"reply": reply, "source": "ai", "mode": mode, "codeCheck": None, "codeNote": "",
+    return {"reply": answer_check.tidy(reply), "source": "ai", "mode": mode, "codeCheck": None, "codeNote": "",
             "references": found.references(), "webSources": [], "webLookup": "skipped"}
 
 
 def answer_offline(req: ChatRequest, level: dict[str, Any] | None, question: str, emit: Emit) -> dict[str, Any]:
     """Ready-made answers first (instant), then the local model."""
     matches = guides.find(question, k=2)
-    if GUIDE_ANSWERS:
+    use_cards = GUIDE_ANSWERS and req.settings.guideCards
+    if use_cards:
         earlier = [m.content for m in req.messages if m.role == "assistant"]
         if error_help := compile_error_reply(question, req.code, req.compilerErrors, earlier):
             return ready_reply(error_help, "compiler")
@@ -350,32 +423,50 @@ def answer_offline(req: ChatRequest, level: dict[str, Any] | None, question: str
 
     found = find_knowledge(req, question, matches, online=False)
     messages = chat_messages(req, level, question, found, online=False)
+    max_tokens = DETAILED_MAX_TOKENS_LOCAL if req.settings.answerLength == "detailed" else CHAT_MAX_TOKENS_LOCAL
+    tokens: list[Token] = []
     try:
-        first_reply, mode = tutor.ask(messages, max_tokens=CHAT_MAX_TOKENS_LOCAL, deadline_s=CHAT_DEADLINE_S,
+        first_reply, mode = tutor.ask(messages, max_tokens=max_tokens, deadline_s=CHAT_DEADLINE_S,
                                       cloud_timeout_s=CHAT_CLOUD_TIMEOUT_S, prefer="local",
                                       on_text=lambda piece: emit({"event": "text", "text": piece}),
-                                      stop_at=answer_check.stop_at)
+                                      stop_at=answer_check.stop_at, tokens=tokens,
+                                      temperature=req.settings.temperature)
     except LLMUnavailable as exc:
         # No model at all: a card on the topic still helps.
-        for m in matches:
-            if m.entry.answer and m.coverage >= COVERED and m.exact >= 0.5:
-                return guide_reply(m.entry)
+        if card := covering_card(matches):
+            return guide_reply(card)
         raise HTTPException(status_code=503, detail=f"The local AI tutor is unavailable: {exc}.") from exc
 
+    # Its code is likely wrong: a tested card on the topic is better (unless the learner wants other numbers
+    # than the card's), else the answer is shown with a warning.
+    limit = req.settings.code_limit()
+    different = other_numbers(question, found.cards)
+    unsure = is_unsure(tokens, limit)
+    if unsure and use_cards and not different and (card := covering_card(matches)):
+        return guide_reply(card)
+
     # The model's C code is compiled, and corrected once if it is wrong.
+    fixed_tokens: list[Token] = []
+
     def fix(request: str) -> str | None:
         again = [*messages, {"role": "assistant", "content": first_reply}, {"role": "user", "content": request}]
         if fit_to_context(again, FIX_MAX_TOKENS) != again:
             return None  # the faulty program wouldn't fit in the prompt, so the model couldn't correct it
         try:
             return tutor.ask(again, max_tokens=FIX_MAX_TOKENS, deadline_s=CHAT_DEADLINE_S,
-                             cloud_timeout_s=CHAT_CLOUD_TIMEOUT_S, prefer="local")[0]
+                             cloud_timeout_s=CHAT_CLOUD_TIMEOUT_S, prefer="local", tokens=fixed_tokens)[0]
         except LLMUnavailable:
             return None
 
     reply, code_check, code_note = answer_check.finish(
         first_reply, fix, lambda stage: emit({"event": "stage", "stage": stage}), guides.node_names)
-    return {"reply": reply, "source": "ai", "mode": mode, "codeCheck": code_check, "codeNote": code_note,
+    if code_check == "fixed":
+        unsure = is_unsure(fixed_tokens, limit)  # the first program is no longer in the answer
+    if code_check == "failed":
+        unsure = False  # the learner is told about a known mistake instead
+    elif limit is not None and different and copies_example(reply, found.card_text):
+        unsure = True  # it copied the example, which has other numbers than the learner asked for
+    return {"reply": reply, "source": "ai", "mode": mode, "codeCheck": code_check, "codeNote": code_note, "unsure": unsure,
             "references": found.references(),
             "webSources": [p.source() for p in found.passages], "webLookup": found.web_lookup}
 
@@ -410,7 +501,7 @@ def find_knowledge(req: ChatRequest, question: str, matches: list, online: bool)
     # 3. The web, when the lessons don't cover it either, it is about C, and the local model (which
     # knows less than Gemini) will answer. The page takes the second passage's place, so the prompt
     # stays the same size for the small model.
-    if mode_allows(local_answers=not online):
+    if req.settings.webLookup and mode_allows(local_answers=not online):
         found.web_lookup = "not-needed"
         symbols = web.known_symbols()
         if outside or (not found.card_text and about_c(question, symbols) and needs_web(question, found.chunks, symbols)):
@@ -448,6 +539,13 @@ def chat_messages(req: ChatRequest, level: dict[str, Any] | None, question: str,
         for message in history[:-1]:
             if len(message["content"]) > HISTORY_ANSWER_CHARS:
                 message["content"] = _cut(message["content"], HISTORY_ANSWER_CHARS)
+    # With the question, where a small model heeds it best and fit_to_context() can't cut it off.
+    if note := LENGTH_NOTES[req.settings.answerLength]:
+        history[-1]["content"] += f"\n\n({note})"
+    if not online and found.card_text and (numbers := other_numbers(question, found.cards)):
+        # Without this the small model copies the example, its numbers included.
+        history[-1]["content"] += ("\n\n(The program in the reference material only solves a similar problem. Change it "
+                                   f"to do exactly what I ask, with my numbers: {', '.join(numbers)}.)")
     return [{"role": "system", "content": "\n\n".join(system)}, *history]
 
 
@@ -505,4 +603,4 @@ if __name__ == "__main__":
     if os.environ.get("SEEC_LOG_HEALTH") != "1":
         log_config.setdefault("filters", {})["quiet_health"] = {"()": QuietHealthChecks}
         log_config["handlers"]["access"]["filters"] = ["quiet_health"]
-    uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("SEEC_TUTOR_PORT", "8000")), log_config=log_config)
+    uvicorn.run(app, host="127.0.0.1", port=int(env_value("SEEC_TUTOR_PORT") or "8000"), log_config=log_config)

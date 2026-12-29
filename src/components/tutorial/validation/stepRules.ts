@@ -186,6 +186,43 @@ export function pickTargetNode(step: TutorialStep, level: TutorialLevel, flow: F
   return newest(level.seecNodeType);
 }
 
+/** Both ends of the connection to draw next: the nodes, and selectors for their handles. */
+export interface Wire { fromId: string; toId: string; from: string; to: string }
+
+const handleSelector = (nodeId: string, handle: string) =>
+  `.react-flow__node[data-id="${CSS.escape(nodeId)}"] .react-flow__handle[data-handleid="${handle}"]`;
+
+/**
+ * The first connection a connect step still needs, as two nodes on the canvas; null when there is
+ * none or a node is missing. With several nodes of a type: it goes from one that is already in the
+ * program, to one that nothing leads to yet.
+ */
+export function nextWire(step: TutorialStep | null, level: TutorialLevel | null, flow: FlowSnapshot): Wire | null {
+  if (!step || !level || step.stepType !== 'connect') return null;
+  const link = unmetConnections(step, level, flow)[0];
+  if (!link) return null;
+  const inProgram = programNodeIds(flow);
+  const best = (type: string, score: (node: Node) => number) =>
+    nodesOfType(flow, type).reduce<Node | undefined>((top, node) => (top && score(top) > score(node) ? top : node), undefined);
+
+  const to = best(link.toNodeType, node =>
+    (flow.edges.some(e => e.target === node.id && (e.targetHandle ?? 'prev') === link.toHandle) ? 0 : 2) + (inProgram.has(node.id) ? 0 : 1));
+  // Putting a node between two others: the first one is where the old connection still leaves.
+  const between = replacedLink(step);
+  const from = best(link.fromNodeType, node => {
+    if (node.id === to?.id) return -1;
+    const out = flow.edges.filter(e => e.source === node.id && (e.sourceHandle ?? 'next') === link.fromHandle);
+    const breaksOld = between?.fromNodeType === link.fromNodeType
+      && out.some(e => typeOf(flow.nodes.find(n => n.id === e.target)) === between.toNodeType);
+    return (inProgram.has(node.id) ? 4 : 0) + (breaksOld ? 2 : 0) + (out.length ? 0 : 1);
+  });
+  if (!from || !to || from.id === to.id) return null;
+  return {
+    fromId: from.id, toId: to.id,
+    from: handleSelector(from.id, link.fromHandle), to: handleSelector(to.id, link.toHandle),
+  };
+}
+
 export function resolveSelector(step: TutorialStep | null, level: TutorialLevel | null, flow: FlowSnapshot): string | null {
   if (!step || !level) return null;
   if (!step.targetSelector.includes('{{nodeId}}')) return step.targetSelector;

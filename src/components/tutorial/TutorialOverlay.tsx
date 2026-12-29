@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useStableCallback } from '../../hooks/useStableCallback';
 import { cn } from '../../lib/utils';
 import type { LearnerContext, TutorialLevel } from '../../services/tutorApi';
+import { NodeMark } from '../canvas/NodeMark';
 import { GuideCard } from './GuideCard';
 import { LearnTab, TheoryTab } from './LessonTabs';
 import { LevelComplete } from './LevelComplete';
@@ -43,26 +44,9 @@ function TabBar({ tab, setTab }: { tab: Tab; setTab: (tab: Tab) => void }) {
   );
 }
 
-/**
- * Amber outline and an "Extra" tag on nodes the level doesn't use. A style rule on React Flow's
- * own node wrappers, so it follows pans and zooms with no per-frame work.
- */
-function ExtraNodeMarks({ ids }: { ids: string[] }) {
-  if (!ids.length) return null;
-  const sel = (suffix = '') => ids.map(id => `.react-flow__node[data-id="${CSS.escape(id)}"]${suffix}`).join(',\n');
-  return (
-    <style>{`
-${sel()} { outline: 2px dashed rgb(245 158 11); outline-offset: 4px; border-radius: 10px; }
-${sel('::after')} {
-  content: 'Extra'; position: absolute; top: -14px; left: 10px; padding: 1px 6px; border-radius: 9999px;
-  background: rgb(245 158 11); color: rgb(24 24 27); font: 700 10px/16px system-ui, sans-serif; pointer-events: none;
-}`}</style>
-  );
-}
-
 /** Everything on screen for the level being played. */
 function LevelGuide({ level, code, card }: { level: TutorialLevel; code: string; card: GuideCardLayout }) {
-  const { currentStep: step, stepIndex, levelComplete, targetSelector, extraNodeIds, lastError, describeCanvas } = useTutorial();
+  const { currentStep: step, stepIndex, levelComplete, targetSelector, targetWire, extraNodeIds, lastError, describeCanvas } = useTutorial();
   const [tab, setTab] = React.useState<Tab>('step');
   const [collapsed, setCollapsed] = React.useState(false);
   const [spot, setSpot] = React.useState<SpotState>('none');
@@ -79,8 +63,9 @@ function LevelGuide({ level, code, card }: { level: TutorialLevel; code: string;
 
   return (
     <>
-      <ExtraNodeMarks ids={extraNodeIds} />
-      {!collapsed && !levelComplete && <Spotlight selector={targetSelector} onStateChange={setSpot} />}
+      {/* Nodes the level doesn't use. */}
+      <NodeMark ids={extraNodeIds} label="Extra" color="rgb(245 158 11)" line="dashed" />
+      {!collapsed && !levelComplete && <Spotlight selector={targetSelector} wire={targetWire} onStateChange={setSpot} />}
       {/* Rendered into <body> with position: fixed, so it can be moved anywhere in the window (over
           the palette, the code panel or the terminal), not just inside the canvas. */}
       {createPortal(

@@ -39,7 +39,7 @@ export const TopBar = React.memo(({
           <h1 className="text-xl font-bold tracking-tight text-white">SeeC</h1>
         </div>
         <div className="hidden h-6 w-px bg-zinc-800 sm:block" />
-        <nav className="flex items-center gap-1">
+        <nav data-tour="files" className="flex items-center gap-1">
           <button type="button" onClick={onSaveProject} title="Save Project" aria-label="Save Project" className={cn(toolbarButtonClass, "hover:bg-zinc-800 text-zinc-400 hover:text-white")}>
             <Download size={14} />
             <span className={fileLabelClass}>Save Project</span>
@@ -59,6 +59,7 @@ export const TopBar = React.memo(({
       <div className="flex items-center gap-2 sm:gap-3 ml-auto">
         <button
           type="button"
+          data-tour="chat"
           onClick={() => setShowChat(!showChat)}
           className={cn(
             toolbarActionClass,
@@ -72,7 +73,7 @@ export const TopBar = React.memo(({
         </button>
 
         {runState === 'debugging' ? (
-          <div className="flex items-center gap-2 bg-zinc-950 px-2 py-1 rounded-lg border border-amber-500/30 animate-fade-in whitespace-nowrap">
+          <div data-tour="debug-buttons" className="flex items-center gap-2 bg-zinc-950 px-2 py-1 rounded-lg border border-amber-500/30 animate-fade-in whitespace-nowrap">
             <div className="flex items-center gap-1 text-[10px] uppercase font-mono text-amber-500 font-bold px-1.5 bg-amber-500/10 border border-amber-500/20 rounded mr-1">
               {debugLine === null ? 'Starting' : `Line ${debugLine}`}
             </div>
@@ -124,6 +125,7 @@ export const TopBar = React.memo(({
           <>
             <button
               type="button"
+              data-tour="debug"
               onClick={onDebug}
               disabled={runState === 'running'}
               className={cn(
@@ -168,7 +170,7 @@ export const TopBar = React.memo(({
           <GraduationCap size={14} />
           Levels
         </button>
-        <button type="button" onClick={onOpenSettings} title="Settings" aria-label="Open settings" className="p-2 hover:bg-zinc-800 rounded-lg text-zinc-400 hover:text-white transition-all shrink-0">
+        <button type="button" onClick={onOpenSettings} data-tour="settings" title="Settings" aria-label="Open settings" className="p-2 hover:bg-zinc-800 rounded-lg text-zinc-400 hover:text-white transition-all shrink-0">
           <Settings size={18} />
         </button>
       </div>

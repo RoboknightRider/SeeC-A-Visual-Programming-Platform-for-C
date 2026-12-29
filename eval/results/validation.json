@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-22T19:13:40.049Z",
+  "generatedAt": "2026-12-28T17:59:46.193Z",
   "levels": 30,
   "A": {
     "steps": 186,
@@ -18,27 +18,27 @@
     },
     "delete connection": {
       "cases": 545,
-      "detected": 491,
-      "recall": 0.9009174311926605
+      "detected": 525,
+      "recall": 0.963302752293578
     },
     "change value": {
       "cases": 370,
-      "detected": 316,
-      "recall": 0.8540540540540541
+      "detected": 330,
+      "recall": 0.8918918918918919
     }
   },
   "C": {
     "levelsCompared": 30,
     "excluded": [],
     "algorithm1": {
-      "tp": 380,
+      "tp": 392,
       "fp": 0,
-      "fn": 12,
+      "fn": 0,
       "tn": 30,
       "precision": 1,
-      "recall": 0.9693877551020408,
-      "f1": 0.9844559585492229,
-      "accuracy": 0.9715639810426541,
+      "recall": 1,
+      "f1": 1,
+      "accuracy": 1,
       "fpr": 0
     },
     "outputOnly": {
@@ -52,8 +52,8 @@
       "accuracy": 0.8222748815165877,
       "fpr": 0
     },
-    "caughtBeforeCompile": 0.9693877551020408,
-    "missedByBoth": 8,
+    "caughtBeforeCompile": 1,
+    "missedByBoth": 0,
     "byKind": {
       "delete node": {
         "cases": 181,
@@ -62,15 +62,60 @@
       },
       "delete connection": {
         "cases": 115,
-        "algorithm1Recall": 0.9478260869565217,
+        "algorithm1Recall": 1,
         "outputOnlyRecall": 0.8869565217391304
       },
       "change value": {
         "cases": 96,
-        "algorithm1Recall": 0.9375,
+        "algorithm1Recall": 1,
         "outputOnlyRecall": 0.8229166666666666
       }
     },
-    "compiles": 422
+    "compiles": 226
+  },
+  "D": {
+    "cases": 369,
+    "detected": 347,
+    "byKind": {
+      "change other value": {
+        "cases": 213,
+        "detected": 206,
+        "recall": 0.9671361502347418
+      },
+      "swap different types": {
+        "cases": 136,
+        "detected": 133,
+        "recall": 0.9779411764705882
+      },
+      "swap same type": {
+        "cases": 20,
+        "detected": 8,
+        "recall": 0.4
+      }
+    },
+    "missed": [
+      "Printf: change other value, include.value",
+      "Include: change other value, include.value",
+      "If: change other value, printf.value",
+      "Else If: swap same type, printf <-> printf",
+      "Else If: swap same type, printf <-> printf",
+      "Else If: swap same type, printf <-> printf",
+      "Else: swap same type, printf <-> printf",
+      "Else: swap same type, printf <-> printf",
+      "Else: swap same type, printf <-> printf",
+      "Switch and Case: swap same type, printf <-> printf",
+      "Switch and Case: swap same type, printf <-> printf",
+      "Switch and Case: swap same type, printf <-> printf",
+      "Array: change other value, array.varType",
+      "Define and Call Functions: change other value, function-def.varType",
+      "Return: change other value, return.value",
+      "Global Scope: change other value, variable.varType",
+      "Malloc: swap different types, array-access <-> printf",
+      "Malloc: swap same type, array-access <-> array-access",
+      "Free: swap same type, array-access <-> array-access",
+      "Free: swap different types, array-access <-> printf",
+      "Realloc: swap same type, array-access <-> array-access",
+      "Realloc: swap different types, array-access <-> printf"
+    ]
   }
 }

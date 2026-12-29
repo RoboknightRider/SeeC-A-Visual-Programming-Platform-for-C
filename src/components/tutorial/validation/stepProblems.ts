@@ -4,10 +4,11 @@ import { draggedTypeOf, requiredConnections, type StepConnection, type TutorialL
 import type { FlowSnapshot } from '../../canvas/flowData';
 import { NODE_REGISTRY } from '../../Nodes';
 import {
-  countLinks, countTypes, fieldLabel, fieldValue, handleLabel, linksOf, listNames, nodeLabel, nodesOfType, quoteValue, sameLink, typeOf,
+  countLinks, countTypes, fieldLabel, fieldValue, handleLabel, hasField, linksOf, listNames, nodeLabel, nodesOfType, programNodeIds, quoteValue,
+  sameLink, typeOf,
 } from './canvasModel';
 import {
-  configureCandidates, configureCount, configureTypes, fieldsMatch, hasTargets, missingConnections, requiredFields, starterOf,
+  configureCandidates, configureCount, configureTypes, fieldsMatch, hasTargets, missingConnections, replacedLink, requiredFields, starterOf,
   type Baseline, type RequiredField,
 } from './stepRules';
 
@@ -74,68 +75,118 @@ export function disconnectedReason(step: TutorialStep, level: TutorialLevel, flo
   return null;
 }
 
+/** When something the level started with or an earlier step did has since been undone, says what; otherwise null. */
+export function regressionReason(step: TutorialStep, level: TutorialLevel, flow: FlowSnapshot): string | null {
+  const index = level.tutorialSteps.indexOf(step);
+  return index < 0 ? null : lostEarlierWork(index, level, flow) ?? changedEarlierValue(index, level, flow);
+}
+
+/** How many nodes of these types the steps before step `index` ask to drag in. */
+const draggedBefore = (level: TutorialLevel, index: number, types: string[]) =>
+  level.tutorialSteps.slice(0, index).filter(s => types.includes(draggedTypeOf(s) ?? '')).length;
+
+/** Values that must be on one node: set by a configure step, or left as they were on a node a step dragged in. */
+interface NodeValues { types: string[]; round: number; fields: RequiredField[] }
+
+/**
+ * The values that must still be there at step `index`, oldest first. A later step setting the same
+ * field of the same node type replaces a value, unless a new node of that type was dragged in
+ * between: then it sets the new node (case 2 after case 1), which `round` tells apart.
+ */
+function earlierValues(index: number, level: TutorialLevel): NodeValues[] {
+  const all = level.tutorialSteps.map((s, i) => {
+    const types = s.stepType === 'configure' ? configureTypes(s, level) : [];
+    return { types, round: draggedBefore(level, i, types), fields: types.length ? requiredFields(s) : [] };
+  });
+  return level.tutorialSteps.slice(0, index).flatMap((s, i) => {
+    const { types, round, fields } = all[i];
+    if (hasTargets(fields)) {
+      const later = all.slice(i + 1, index + 1).filter(v => v.round === round && v.types.some(t => types.includes(t)));
+      const kept = fields.filter(f => !later.some(v => v.fields.some(g => g.key === f.key)));
+      return kept.length ? [{ types, round, fields: kept }] : [];
+    }
+    // The last node of a type, when no step sets it although others of its type are set: it must stay
+    // as it was dragged in (the Switch level's default is a Case whose Value is left empty).
+    const type = draggedTypeOf(s);
+    if (!type || all.slice(i + 1).some(v => v.types.includes(type)) || draggedBefore(level, level.tutorialSteps.length, [type]) > draggedBefore(level, i + 1, [type])) return [];
+    const keys = [...new Set(all.filter(v => v.types.includes(type)).flatMap(v => v.fields.map(f => f.key)))];
+    const defaults = NODE_REGISTRY[type]?.defaultData as Record<string, unknown> | undefined;
+    return keys.length ? [{
+      types: [type], round: draggedBefore(level, i + 1, [type]),
+      fields: keys.map(key => {
+        const value = String(defaults?.[key] ?? '').trim();
+        return { key, regex: value ? new RegExp(`^\\s*${value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`) : /^\s*$/ };
+      }),
+    }] : [];
+  });
+}
+
 /**
  * When a value an earlier step set has since been changed, says which and what it should be.
  * Example: in Switch, step 3 sets the Switch's Variable to day; typing 2 there instead of into the
- * Case must not pass "Set the Case's Value to 2". Fields a later step sets again (up to this one)
- * are left out, since that step decides their value.
+ * Case must not pass "Set the Case's Value to 2". Every round needs a node of its own: with two
+ * Call Funcs set to greet, one that still says greet doesn't stand in for the other.
  */
-export function regressionReason(step: TutorialStep, level: TutorialLevel, flow: FlowSnapshot): string | null {
-  const index = level.tutorialSteps.indexOf(step);
-  if (index < 0) return null;
-  const lost = lostEarlierWork(index, level, flow);
-  if (lost) return lost;
-  for (let i = index - 1; i >= 0; i--) {
-    const earlier = level.tutorialSteps[i];
-    if (earlier.stepType !== 'configure') continue;
-    const fields = requiredFields(earlier);
-    if (!hasTargets(fields)) continue;
-    // A later step setting the same field of the same node type replaces this value, unless a new
-    // node of that type was dragged in between: then it sets the new node (case 2 after case 1).
-    const types = configureTypes(earlier, level);
-    const between = level.tutorialSteps.slice(i + 1, index + 1);
-    const later = between.filter((s, j) => s.stepType === 'configure'
-      && !between.slice(0, j).some(d => types.includes(draggedTypeOf(d) ?? '')));
-    const kept = fields.filter(f => !later.some(s => configureTypes(s, level).some(t => types.includes(t))
-      && requiredFields(s).some(g => g.key === f.key)));
-    if (!kept.length) continue;
-    const nodes = configureCandidates(earlier, level, flow, false);
-    if (!nodes.length || nodes.some(n => fieldsMatch(n, kept))) continue;
-    const node = configureCandidates(earlier, level, flow).at(-1) ?? nodes.at(-1)!;
-    const type = typeOf(node);
-    const lines = wrongFields(node, kept, 'should still be');
-    return `The ${nodeLabel(type ?? 'node')} node changed since an earlier step: ${lines.join('; ')}. Change it back, then do this step.`;
-  }
-  return null;
-}
+function changedEarlierValue(index: number, level: TutorialLevel, flow: FlowSnapshot): string | null {
+  const poolOf = ({ types, fields }: NodeValues) => flow.nodes.filter(n => types.includes(typeOf(n) ?? '') && fields.every(f => hasField(typeOf(n), f.key)));
+  const values = earlierValues(index, level).filter(v => poolOf(v).length); // a deleted node is reported by lostEarlierWork()
 
-const sameEnd = (a: StepConnection, b: StepConnection) =>
-  (a.fromNodeType === b.fromNodeType && a.fromHandle === b.fromHandle) || (a.toNodeType === b.toNodeType && a.toHandle === b.toHandle);
+  /** The node that holds each of these values, or null when they can't all have one. */
+  const place = (list: NodeValues[], owner = new Map<string, number>()): Map<string, number> | null => {
+    if (!list.length) return owner;
+    const [first, ...rest] = list;
+    for (const node of poolOf(first)) {
+      if ((owner.get(node.id) ?? first.round) !== first.round || !fieldsMatch(node, first.fields)) continue;
+      const placed = place(rest, new Map(owner).set(node.id, first.round));
+      if (placed) return placed;
+    }
+    return null;
+  };
+  let held: NodeValues[] = [];
+  let changed: NodeValues | undefined;
+  for (const value of values) {
+    if (place([...held, value])) held = [...held, value];
+    else changed = value;
+  }
+  if (!changed) return null;
+  const owner = place(held)!;
+  const inProgram = programNodeIds(flow);
+  // The changed node is one that holds none of the other values; one in the program first.
+  const pool = poolOf(changed), round = changed.round;
+  const free = pool.filter(n => !owner.has(n.id)), sameRound = pool.filter(n => owner.get(n.id) === round);
+  const suspects = sameRound.length ? sameRound : free.length ? free : pool;
+  const node = suspects.filter(n => inProgram.has(n.id)).at(-1) ?? suspects.at(-1)!;
+  return `The ${nodeLabel(typeOf(node) ?? 'node')} node changed since an earlier step: ${wrongFields(node, changed.fields, 'should still be').join('; ')}. Change it back, then do this step.`;
+}
 
 /**
  * A value the level started with that has been changed, although no step asks for it: in Assign,
  * "x starts as 5 but becomes 20" stops being true when the Variable's 5 is edited to 8 (the
- * output still matches, so nothing else would notice). Fields some configure step of the level
- * sets on that node type are the learner's to change and are not checked.
+ * output still matches, so nothing else would notice). Fields a configure step sets on that node
+ * type before a new one is dragged in are the learner's to change and are not checked.
  */
 function changedStarterValue(level: TutorialLevel, flow: FlowSnapshot): string | null {
-  const configured = new Set(level.tutorialSteps.filter(s => s.stepType === 'configure')
-    .flatMap(s => configureTypes(s, level).flatMap(t => requiredFields(s).map(f => `${t}:${f.key}`))));
+  const configured = new Set(level.tutorialSteps.flatMap((s, i) => (s.stepType === 'configure' ? configureTypes(s, level) : [])
+    .filter(t => !draggedBefore(level, i, [t])).flatMap(t => requiredFields(s).map(f => `${t}:${f.key}`))));
   const used = new Set<string>();
+  const changed: { start: Node; type: string; keys: string[] }[] = [];
   for (const start of starterOf(level).flow.nodes) {
     const type = typeOf(start);
     if (!type || !NODE_REGISTRY[type]) continue;
     const keys = (NODE_REGISTRY[type].fields ?? []).map(f => f.key)
       .filter(key => !configured.has(`${type}:${key}`) && fieldValue(start, key).trim() !== '');
     if (!keys.length) continue;
-    const same = (n: Node) => typeOf(n) === type && !used.has(n.id);
-    const exact = flow.nodes.find(n => same(n) && keys.every(key => fieldValue(n, key).trim() === fieldValue(start, key).trim()));
-    if (exact) { used.add(exact.id); continue; }
+    const exact = flow.nodes.find(n => typeOf(n) === type && !used.has(n.id)
+      && keys.every(key => fieldValue(n, key).trim() === fieldValue(start, key).trim()));
+    if (exact) used.add(exact.id);
+    else changed.push({ start, type, keys });
+  }
+  for (const { start, type, keys } of changed) {
     // The node is still there (same type), with a value edited: say which one and what it was.
-    const node = flow.nodes.find(n => same(n) && fieldValue(n, keys[0]).trim() === fieldValue(start, keys[0]).trim())
-      ?? flow.nodes.filter(same).at(-1);
-    if (!node) continue; // deleted nodes are reported above
-    used.add(node.id);
+    // The level's own nodes come before the ones dragged in.
+    const same = flow.nodes.filter(n => typeOf(n) === type && !used.has(n.id));
+    const node = same.find(n => fieldValue(n, keys[0]).trim() === fieldValue(start, keys[0]).trim()) ?? same[0];
+    if (!node) continue; // deleted nodes are reported by lostEarlierWork()
     const changes = keys.filter(key => fieldValue(node, key).trim() !== fieldValue(start, key).trim())
       .map(key => `${fieldLabel(type, key)} is ${fieldValue(node, key).trim() ? quoteValue(fieldValue(node, key)) : 'empty'} but was ${quoteValue(fieldValue(start, key))}`);
     return `The ${nodeLabel(type)} node the level started with was changed: ${changes.join('; ')}. `
@@ -144,13 +195,47 @@ function changedStarterValue(level: TutorialLevel, flow: FlowSnapshot): string |
   return null;
 }
 
+/** Whether two links use the same handle of the same node type: as their start or as their end. */
+const sameStart = (a: StepConnection, b: StepConnection) => a.fromNodeType === b.fromNodeType && a.fromHandle === b.fromHandle;
+const sameEnd = (a: StepConnection, b: StepConnection) => a.toNodeType === b.toNodeType && a.toHandle === b.toHandle;
+
+/**
+ * The connections that must still be there at step `index`: the starter program's and those of the
+ * earlier steps, without the ones a step up to this one replaces. A handle holds one connection, so a
+ * link is only replaced when the new one needs its handle: while there are more Printfs than links
+ * into a Printf, a new Else Body → Printf leaves If's Body → Printf alone.
+ */
+function earlierLinks(index: number, level: TutorialLevel): { fromStart: StepConnection[]; required: StepConnection[] } {
+  const starter = starterOf(level);
+  const nodes = new Map(starter.counts);
+  let links = starter.links.map(link => ({ link, start: true }));
+  level.tutorialSteps.slice(0, index + 1).forEach((step, i) => {
+    const dragged = draggedTypeOf(step);
+    if (dragged) nodes.set(dragged, (nodes.get(dragged) ?? 0) + 1);
+    const removeOne = (link: StepConnection) => {
+      const at = links.findIndex(l => sameLink(l.link, link));
+      if (at >= 0) links.splice(at, 1);
+    };
+    const opened = replacedLink(step);
+    if (opened) removeOne(opened);
+    for (const added of requiredConnections(step)) {
+      for (const [shares, type] of [[sameStart, added.fromNodeType], [sameEnd, added.toNodeType]] as const) {
+        const rivals = links.filter(l => shares(l.link, added)).map(l => l.link);
+        if (rivals.length < (nodes.get(type) ?? 0)) continue; // a node of this type is free
+        if (rivals.every(r => sameLink(r, rivals[0]))) { if (rivals.length) removeOne(rivals[0]); }
+        else links = links.filter(l => !shares(l.link, added) || sameLink(l.link, added)); // can't tell which one: ask for none
+      }
+      if (i < index) links.push({ link: added, start: false });
+    }
+  });
+  return { fromStart: links.filter(l => l.start).map(l => l.link), required: links.filter(l => !l.start).map(l => l.link) };
+}
+
 /**
  * A node or connection that the starter program or an earlier step put on the canvas and that has
  * since been deleted. Example: in Array, deleting the starter Printf while on the Run step: the
  * program still runs, but prints nothing, so say what's gone instead. Both are counted: in the
- * Switch level, deleting one of three Printfs or one of two Breaks' links is noticed too. A
- * connection a later step (up to this one) rewires (same start or end handle, but a different
- * link) no longer has to exist; a repeat of the same link (Case → Case again) adds to it.
+ * Switch level, deleting one of three Printfs or one of two Breaks' links is noticed too.
  */
 function lostEarlierWork(index: number, level: TutorialLevel, flow: FlowSnapshot): string | null {
   const earlier = level.tutorialSteps.slice(0, index);
@@ -167,13 +252,7 @@ function lostEarlierWork(index: number, level: TutorialLevel, flow: FlowSnapshot
     return `${gone.length > 1 ? 'The' : 'A'} ${list} ${where} ${gone.length > 1 ? 'are' : 'is'} missing, so the program can't work as planned. `
       + `Press ↺ (Reset step) to bring the canvas back, or add ${gone.length > 1 ? 'them' : 'it'} again and reconnect ${gone.length > 1 ? 'them' : 'it'}.`;
   }
-  const later = level.tutorialSteps.slice(0, index + 1);
-  const rewired = (c: StepConnection, steps: TutorialStep[]) =>
-    steps.some(l => requiredConnections(l).some(d => sameEnd(c, d) && !sameLink(c, d)));
-  const required = earlier.flatMap((s, i) => requiredConnections(s).filter(c => !rewired(c, later.slice(i + 1))));
-  // The connections the level started with must stay too (deleting If's Body → Printf leaves a
-  // program that runs but never prints), unless a step up to this one rewires that handle.
-  const fromStart = starterOf(level).links.filter(c => !rewired(c, later));
+  const { fromStart, required } = earlierLinks(index, level);
   const describe = (list: StepConnection[]) => list
     .map(c => `${nodeLabel(c.fromNodeType)}'s ${handleLabel(c.fromNodeType, c.fromHandle)} → ${nodeLabel(c.toNodeType)}'s ${handleLabel(c.toNodeType, c.toHandle)}`)
     .join(', and ');

@@ -1,9 +1,11 @@
 import React from 'react';
-import { CheckCircle2, Lock, Play, RotateCcw, Star, Trophy, Unlock, X } from 'lucide-react';
+import { Award, CheckCircle2, Compass, Lock, Play, RotateCcw, Star, Trophy, Unlock, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { levelXp, type TutorialLevel } from '../../services/tutorApi';
+import { CertificateDialog } from './Certificate';
 import { useTutorial } from './TutorialContext';
 import { SoundToggle } from './SoundToggle';
+import { clearAllTutorChats } from './TutorTab';
 
 const DIFFICULTY_CLASS: Record<TutorialLevel['difficulty'], string> = {
   beginner: 'text-emerald-400',
@@ -30,10 +32,12 @@ const stageName = (stage: string) => stage.replace(/^\d+\s*·\s*/, '');
 /** Pick any node in the registry as a playable level. */
 export function LevelSelector() {
   const {
-    levels, progress, totalXp, activeLevel, selectorOpen, isUnlocked, lockReason,
-    startLevel, closeLevelSelector, setUnlockAll, resetProgress, exitTutorial,
+    levels, progress, totalXp, allCompleted, activeLevel, selectorOpen, isUnlocked, lockReason,
+    startLevel, closeLevelSelector, setUnlockAll, resetProgress, exitTutorial, startTour,
   } = useTutorial();
   const [message, setMessage] = React.useState<string | null>(null);
+  const [certificateOpen, setCertificateOpen] = React.useState(false);
+  const closeCertificate = React.useCallback(() => setCertificateOpen(false), []);
   const [confirmReset, setConfirmReset] = React.useState(false);
 
   React.useEffect(() => {
@@ -93,12 +97,36 @@ export function LevelSelector() {
               <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${percent}%` }} />
             </div>
             <span>{percent}%</span>
+            <button
+              type="button"
+              onClick={() => setCertificateOpen(true)}
+              disabled={!allCompleted}
+              title={allCompleted ? 'Put your name on it and download it' : `Finish all ${levels.length} levels to get it`}
+              className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white transition-colors hover:bg-emerald-500 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-400"
+            >
+              {allCompleted ? <Award size={13} /> : <Lock size={13} />} Certificate
+            </button>
           </div>
           {message && <p role="alert" className="mt-3 text-xs text-amber-400">{message}</p>}
         </header>
 
         {/* Levels by learning stage, in teaching order */}
         <div className="flex-1 space-y-6 overflow-y-auto p-5">
+          <button
+            type="button"
+            onClick={() => { if (!startTour()) setMessage('Stop the running program first, then start Level 0.'); }}
+            title="Take a look around the screen"
+            className="group flex w-full items-center gap-3 rounded-xl border border-emerald-500 bg-emerald-500/10 p-3 text-left transition-colors hover:bg-zinc-800"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/20 text-sm font-bold text-emerald-400">0</span>
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-2 text-sm font-semibold text-zinc-100"><Compass size={14} className="text-emerald-400" /> Meet SeeC</span>
+              <span className="mt-0.5 block text-[11px] text-zinc-500">Start here: what each part of the screen does. About a minute.</span>
+            </span>
+            {progress.tourDone
+              ? <CheckCircle2 size={18} className="shrink-0 text-emerald-400" aria-label="Completed" />
+              : <Play size={16} className="shrink-0 text-zinc-500 group-hover:text-emerald-400" aria-label="Available" />}
+          </button>
           {groups.map(([stage, categoryLevels]) => {
             const done = categoryLevels.filter(l => progress.levels[l.id]?.completed).length;
             const mastered = done === categoryLevels.length;
@@ -150,6 +178,7 @@ export function LevelSelector() {
                             <span>·</span>
                             <span>{level.tutorialSteps.length} steps</span>
                             <span>·</span>
+                            {!record?.completed && progress.skipped?.includes(level.id) && <><span>skipped</span><span>·</span></>}
                             <span>{record?.completed ? `${Math.min(record.xp ?? 0, levelXp(level))}/${levelXp(level)}` : levelXp(level)} XP</span>
                           </span>
                         </span>
@@ -194,8 +223,10 @@ export function LevelSelector() {
             <button
               type="button"
               onClick={() => {
-                if (confirmReset) { resetProgress(); setConfirmReset(false); setMessage('Progress reset.'); }
-                else setConfirmReset(true);
+                if (!confirmReset) { setConfirmReset(true); return; }
+                setConfirmReset(false);
+                if (resetProgress()) clearAllTutorChats();
+                else setMessage('Stop the running program first, then reset your progress.');
               }}
               className={cn(
                 'flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors',
@@ -208,6 +239,7 @@ export function LevelSelector() {
           </div>
         </footer>
       </section>
+      {certificateOpen && <CertificateDialog onClose={closeCertificate} />}
     </div>
   );
 }

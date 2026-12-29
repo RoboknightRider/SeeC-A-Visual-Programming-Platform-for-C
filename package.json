@@ -18,6 +18,7 @@
     "eval:tutor-speed": "node scripts/run_python.mjs scripts/eval/evaluate_tutor_speed.py",
     "eval:rag-ablation": "node scripts/run_python.mjs scripts/eval/evaluate_rag_ablation.py",
     "eval:rag-ablation:report": "node scripts/run_python.mjs scripts/eval/analyze_rag_ablation.py",
+    "eval:rag-comparison": "node scripts/run_python.mjs scripts/eval/evaluate_rag_comparison.py",
     "eval:guide-cards": "node scripts/run_python.mjs scripts/eval/evaluate_guide_cards.py",
     "eval": "npm run eval:ordering && npm run eval:retrieval && npm run eval:validation",
     "build-cards": "tsx scripts/build_guide_cards.ts",

@@ -1,6 +1,8 @@
 import React, { useCallback } from 'react';
 import { Handle, Position, useReactFlow } from '@xyflow/react';
 import { cn } from '../lib/utils';
+import { isCString, toCString } from '../services/cText';
+import { PORT_X, PORT_Y } from '../services/flowPorts';
 import { 
   Terminal, Hash, Play, Variable, Calculator, ArrowRight, 
   GitBranch, Repeat, LogOut, Layers, Box, Globe, Brackets, Boxes, Package,
@@ -83,6 +85,10 @@ interface NodeWrapperProps {
   color?: string;
   hidePrevHandle?: boolean;
   hideNextHandle?: boolean;
+  /** Right in the horizontal layout (flowLayout.ts). */
+  sourcePosition?: Position;
+  /** Top, or Left in the horizontal layout. The other way round for the first node of a body. */
+  targetPosition?: Position;
 }
 
 const NodeWrapper = React.memo(({ 
@@ -93,9 +99,13 @@ const NodeWrapper = React.memo(({
   showDefaultHandles = true,
   color,
   hidePrevHandle = false,
-  hideNextHandle = false
+  hideNextHandle = false,
+  sourcePosition,
+  targetPosition,
 }: NodeWrapperProps) => {
   const Icon = icons[data.type] || Terminal;
+  const horizontal = sourcePosition === Position.Right;
+  const fromLeft = targetPosition === Position.Left;
 
   const theme = color ? NODE_THEME_STYLES[color] : undefined;
   const colorClass = theme?.border || 'border-zinc-800';
@@ -119,15 +129,15 @@ const NodeWrapper = React.memo(({
       {showDefaultHandles && (
         <>
           {!hidePrevHandle && (
-            <div className="absolute top-0 left-[20px] -translate-y-1/2 handle-wrapper">
-              <Handle type="target" position={Position.Top} id="prev" className="!bg-zinc-700 !border-zinc-900 !w-3 !h-3" />
-              <HandleLabel position="top">Prev</HandleLabel>
+            <div className="absolute handle-wrapper" style={fromLeft ? { left: 0, top: PORT_Y } : { left: PORT_X, top: 0 }}>
+              <Handle type="target" position={fromLeft ? Position.Left : Position.Top} id="prev" className="!bg-zinc-700 !border-zinc-900 !w-3 !h-3" />
+              <HandleLabel position={fromLeft ? 'left' : 'top'}>Prev</HandleLabel>
             </div>
           )}
           {!hideNextHandle && (
-            <div className="absolute bottom-0 left-[20px] translate-y-1/2 handle-wrapper">
-              <Handle type="source" position={Position.Bottom} id="next" className={cn("!border-zinc-900 !w-3 !h-3", color === 'blue' ? "!bg-blue-500" : "!bg-emerald-500")} />
-              <HandleLabel position="bottom">{data.type === 'function-def' ? 'Body' : data.type === 'globals' ? 'Declarations' : 'Next'}</HandleLabel>
+            <div className="absolute handle-wrapper" style={horizontal ? { right: 0, top: PORT_Y } : { left: PORT_X, bottom: 0 }}>
+              <Handle type="source" position={horizontal ? Position.Right : Position.Bottom} id="next" className={cn("!border-zinc-900 !w-3 !h-3", color === 'blue' ? "!bg-blue-500" : "!bg-emerald-500")} />
+              <HandleLabel position={horizontal ? 'right' : 'bottom'}>{data.type === 'function-def' ? 'Body' : data.type === 'globals' ? 'Declarations' : 'Next'}</HandleLabel>
             </div>
           )}
         </>
@@ -142,20 +152,35 @@ interface DataInputProps {
   onChange: (value: string) => void;
   placeholder?: string;
   className?: string;
+  /** The field holds a C string: quotes the learner leaves out are added (see NodeField.quoted). */
+  quoted?: boolean;
 }
 
-const DataInput = React.memo(({ label, value, onChange, placeholder, className }: DataInputProps) => {
+const DataInput = React.memo(({ label, value, onChange, placeholder, className, quoted }: DataInputProps) => {
   const [inputValue, setInputValue] = React.useState(value || '');
+  /** While typing: the value this box last reported. Quotes added to it show once the learner leaves
+   *  the box, because adding them at once would move the cursor. */
+  const reportedRef = React.useRef<string | null>(null);
 
   React.useEffect(() => {
+    if (reportedRef.current !== null && reportedRef.current === (value || '')) return;
+    reportedRef.current = null;
     setInputValue(value || '');
   }, [value]);
 
   const control = {
     value: inputValue,
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      setInputValue(e.target.value);
-      onChange(e.target.value);
+      const typed = e.target.value;
+      // Something that isn't a string, such as a variable in imported code, is left as typed.
+      const next = quoted && (!value || isCString(value)) ? toCString(typed) : typed;
+      setInputValue(typed);
+      reportedRef.current = next;
+      onChange(next);
+    },
+    onBlur: () => {
+      if (reportedRef.current !== null) setInputValue(reportedRef.current);
+      reportedRef.current = null;
     },
     placeholder,
     className: cn(FIELD_CONTROL_CLASS, className),
@@ -239,6 +264,7 @@ const HeaderSelector = React.memo(({ value, onChange }: TypeSelectorProps) => {
 
 export const GenericNode = React.memo((props: any) => {
   const { data, registryItem, id } = props;
+  const horizontal = props.sourcePosition === Position.Right;
   const { setNodes } = useReactFlow();
   const fields: NodeField[] = registryItem?.fields || [];
   const hasFields = fields.length > 0;
@@ -306,6 +332,7 @@ export const GenericNode = React.memo((props: any) => {
                 onChange={(val: string) => updateData(field.key, val)}
                 placeholder={field.placeholder}
                 className={field.className}
+                quoted={field.quoted}
               />
             )}
           </div>
@@ -315,16 +342,16 @@ export const GenericNode = React.memo((props: any) => {
 
       {registryItem?.body && (
         <div
-          className="absolute right-0 translate-x-1/2 handle-wrapper"
-          style={{ top: '25%', transform: 'translate(0, -50%)' }}
+          className="absolute handle-wrapper"
+          style={horizontal ? { left: PORT_X, bottom: 0 } : { right: 0, top: PORT_Y }}
         >
           <Handle
             type="source"
-            position={Position.Right}
+            position={horizontal ? Position.Bottom : Position.Right}
             id="body"
             className="!border-zinc-900 !w-3 !h-3 !bg-amber-500"
           />
-          <HandleLabel position="right">Body</HandleLabel>
+          <HandleLabel position={horizontal ? 'bottom' : 'right'}>Body</HandleLabel>
         </div>
       )}
     </NodeWrapper>

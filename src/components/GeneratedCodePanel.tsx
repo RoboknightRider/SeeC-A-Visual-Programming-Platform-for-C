@@ -23,7 +23,7 @@ export const CodePreview = React.memo(({
 }: CodePreviewProps) => {
   const [copied, copy] = useCopy();
   return (
-    <div className={cn(
+    <div data-tour="code" className={cn(
       "border-l border-zinc-800 bg-zinc-900/50 flex flex-col shrink-0 relative",
       !codePanelOpen && "w-12"
     )} style={{ width: codePanelOpen ? codePanelWidth : 48 }}>
@@ -74,7 +74,7 @@ export const CodePreview = React.memo(({
 
       {codePanelOpen && (
         <>
-          <div className="relative flex-1 min-h-0 overflow-hidden p-4 font-mono text-sm">
+          <div className="relative flex-1 min-h-0 overflow-hidden p-4 font-mono text-[length:var(--code-size)]">
             <pre
               aria-hidden="true"
               className="absolute inset-4 overflow-auto text-emerald-400/90 leading-relaxed pointer-events-none whitespace-pre"

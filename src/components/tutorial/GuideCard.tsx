@@ -116,7 +116,7 @@ export function GuideCard({ card, level, collapsed, setCollapsed, children }: Gu
       ref={card.cardRef}
       aria-label={`Tutorial: ${level.displayName}`}
       style={collapsed ? { ...card.style, height: undefined } : card.style}
-      className="seec-tutorial fixed z-[95] flex flex-col overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900/90 text-zinc-100 shadow-xl backdrop-blur"
+      className="seec-tutorial fixed z-[95] *:[zoom:var(--guide-scale)] flex flex-col overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900/90 text-zinc-100 shadow-xl backdrop-blur"
     >
       <Header card={card} level={level} collapsed={collapsed} setCollapsed={setCollapsed} />
       <StepProgress steps={level.tutorialSteps.length} />

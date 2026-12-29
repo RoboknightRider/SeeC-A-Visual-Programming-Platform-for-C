@@ -4,6 +4,8 @@
  */
 import { spawn, type ChildProcess } from 'child_process';
 import { StringDecoder } from 'string_decoder';
+import type { DebugFrame, DebugVariable } from '../src/shared/protocol.ts';
+import { codeOnly } from '../src/services/cText.ts';
 import { errorText, log } from './log.ts';
 
 export interface DebugSession {
@@ -24,10 +26,23 @@ export interface DebugSession {
   crash: string | null;
   stepPoll: NodeJS.Timeout | null;
   waitingForInput: boolean;
+  /** The function the program is in. */
+  func: string;
+  /** Names of the program's global variables, asked for once before it starts. */
+  globals: string[];
+  /** Answers to askVariables so far; `frame` is ready to send (see takeFrame). */
+  depth: number;
+  globalValues: (string | null)[];
+  frame: DebugFrame | null;
+  /** Per call depth: the local variables whose declaration has run. */
+  declared: Map<number, { func: string; names: Set<string> }>;
 }
 
 /** Put before step commands, so GDB's refusal of one can be told from other errors. */
 const STEP_TOKEN = '7';
+/** The same for the questions about variables, to know which answer is which. */
+const TOKENS = { globals: '81', depth: '82', globalValue: '83', locals: '84' } as const;
+const MAX_GLOBALS = 30;
 const STEP_COMMANDS = { OVER: '-exec-next', INTO: '-exec-step', OUT: '-exec-finish' } as const;
 
 export function startGdb(gdbPath: string, exe: string, source: string): DebugSession {
@@ -44,12 +59,21 @@ export function startGdb(gdbPath: string, exe: string, source: string): DebugSes
     crash: null,
     stepPoll: null,
     waitingForInput: false,
+    func: 'main',
+    globals: [],
+    depth: 1,
+    globalValues: [],
+    frame: null,
+    declared: new Map(),
   };
 }
 
 const command = (session: DebugSession, text: string) => session.gdb.stdin?.write(`${text}\n`);
 
 export function runToMain(session: DebugSession) {
+  command(session, '-gdb-set print null-stop on'); // "Ada", not "Ada", '\\000' <repeats 16 times>
+  command(session, '-gdb-set print elements 60');
+  command(session, `${TOKENS.globals}-symbol-info-variables`);
   command(session, '-break-insert -f main');
   command(session, '-exec-run');
 }
@@ -57,6 +81,24 @@ export function runToMain(session: DebugSession) {
 export function step(session: DebugSession, mode: keyof typeof STEP_COMMANDS) {
   session.stepRefused = false;
   command(session, STEP_TOKEN + STEP_COMMANDS[mode]);
+}
+
+/**
+ * Asks for the variables where the program has paused; takeFrame has them once GDB has answered.
+ * It answers in order and before a later step, so the values always belong to this pause.
+ */
+export function askVariables(session: DebugSession) {
+  session.globalValues = [];
+  command(session, `${TOKENS.depth}-stack-info-depth`);
+  for (const name of session.globals) command(session, `${TOKENS.globalValue}-data-evaluate-expression ${name}`);
+  command(session, `${TOKENS.locals}-stack-list-variables --all-values`);
+}
+
+/** The variables of the last pause, once. */
+export function takeFrame(session: DebugSession) {
+  const { frame } = session;
+  session.frame = null;
+  return frame;
 }
 
 export function endStep(session: DebugSession) {
@@ -123,15 +165,72 @@ function readLine(session: DebugSession, line: string, endsWithNewline: boolean)
     session.stdout += endsWithNewline ? `${line}\n` : line;
   } else if (trimmed.startsWith(`${STEP_TOKEN}^error`)) {
     session.stepRefused = true;
+  } else if (/^8\d\^/.test(trimmed)) {
+    readAnswer(session, trimmed.slice(0, 2), trimmed.slice(2));
   } else if (trimmed.startsWith('*stopped')) {
     readStop(session, trimmed);
   }
+}
+
+const MI_STRING = String.raw`"((?:\\.|[^"\\])*)"`;
+const VARIABLE_RE = new RegExp(String.raw`\{name=${MI_STRING}(,arg="1")?(?:,type=${MI_STRING})?(?:,value=${MI_STRING})?\}`, 'g');
+const VALUE_RE = new RegExp(`value=${MI_STRING}`);
+/** The global variables of one source file, in the answer to -symbol-info-variables. */
+const FILE_SYMBOLS_RE = new RegExp(String.raw`\{filename=${MI_STRING},fullname=${MI_STRING},symbols=\[((?:\{(?:${MI_STRING}|[^"{}])*\},?)*)\]`, 'g');
+
+/** GDB's answer to one of the questions about variables. */
+function readAnswer(session: DebugSession, token: string, answer: string) {
+  if (token === TOKENS.globals) {
+    // The C library brings globals of its own: only those of the learner's file count.
+    const own = [...answer.matchAll(FILE_SYMBOLS_RE)].find(([, file]) => /SeeC_Debug_Workspace\.c$/.test(file));
+    session.globals = [...(own?.[3] ?? '').matchAll(new RegExp(`name=${MI_STRING}`, 'g'))].map(match => match[1]).slice(0, MAX_GLOBALS);
+  } else if (token === TOKENS.depth) {
+    session.depth = Number(answer.match(/depth="(\d+)"/)?.[1] ?? 1);
+  } else if (token === TOKENS.globalValue) {
+    const value = answer.match(VALUE_RE);
+    session.globalValues.push(value ? decodeMiString(value[1]) : null);
+  } else if (token === TOKENS.locals) {
+    session.frame = { func: session.func, variables: [...readLocals(session, answer), ...readGlobals(session)] };
+  }
+}
+
+const readGlobals = (session: DebugSession): DebugVariable[] => session.globals.flatMap((name, i) => {
+  const value = session.globalValues[i];
+  return value ? [{ name, value, global: true }] : [];
+});
+
+function readLocals(session: DebugSession, answer: string): DebugVariable[] {
+  for (const depth of session.declared.keys()) if (depth > session.depth) session.declared.delete(depth); // calls that ended
+  let known = session.declared.get(session.depth);
+  if (known?.func !== session.func) {
+    known = { func: session.func, names: new Set() };
+    session.declared.set(session.depth, known);
+  }
+  const variables = new Map<string, DebugVariable>();
+  for (const [, name, isArgument, , value] of answer.matchAll(VARIABLE_RE)) {
+    if (variables.has(name)) continue; // one from an outer block, hidden by this one
+    // GDB lists a block's variables from its start, with whatever was in memory before.
+    if (isArgument || declaredBefore(session, name)) known.names.add(name);
+    variables.set(name, { name, value: known.names.has(name) ? decodeMiString(value ?? '') : null });
+  }
+  return [...variables.values()];
+}
+
+/** Whether the current function names the variable on a line above the current one. */
+function declaredBefore({ sourceLines, currentLine, func }: DebugSession, name: string): boolean {
+  const word = new RegExp(`\\b${name}\\b`);
+  const functionStart = new RegExp(`^\\S.*\\b${func}\\s*\\(`);
+  for (let i = (currentLine ?? 1) - 2; i >= 0 && !functionStart.test(sourceLines[i]); i--) {
+    if (word.test(codeOnly(sourceLines[i]))) return true;
+  }
+  return false;
 }
 
 function readStop(session: DebugSession, record: string) {
   const line = record.match(/line="(\d+)"/);
   if (line) {
     session.currentLine = Number(line[1]);
+    session.func = record.match(/func="([^"]+)"/)?.[1] ?? session.func;
   } else if (record.includes('reason="end-stepping-range"')) {
     // main has returned: only the system's own exit code is left, so let the program finish.
     command(session, '-exec-continue');

@@ -94,9 +94,9 @@ function CheckButton({ step, onCheck }: { step: TutorialStep; onCheck: () => voi
   );
 }
 
-/** Reset, back, forward and skip. */
+/** Reset, back, forward, and on to the next level. */
 function StepNavigation() {
-  const { stepIndex, furthestStep, checking, resetStep, previousStep, nextStep, skipStep } = useTutorial();
+  const { stepIndex, furthestStep, checking, resetStep, previousStep, nextStep, skipLevel } = useTutorial();
   return (
     <div className="ml-auto flex items-center">
       <button
@@ -117,8 +117,14 @@ function StepNavigation() {
           <ChevronRight size={14} />
         </button>
       )}
-      <button type="button" onClick={skipStep} title="Skip this step (no XP)" aria-label="Skip step" className={ICON_BUTTON_CLASS}>
-        <SkipForward size={13} />
+      <button
+        type="button"
+        onClick={skipLevel}
+        disabled={checking}
+        title="Skip this level and go to the next one. It stays unfinished; you can play it later from Levels."
+        className="flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-1 text-[11px] text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-50"
+      >
+        <SkipForward size={11} /> Skip level
       </button>
     </div>
   );
@@ -159,7 +165,7 @@ export function StepTab({ level, step, code, hint, hintLoading, onAskHint, stdin
       {hintLoading && <GeneratingIndicator className="rounded-md bg-zinc-950 px-2 py-1.5" />}
       {hint && !hintLoading && <HintBox hint={hint} />}
 
-      {targetOffScreen && <p className="text-[10px] text-zinc-500">The highlighted spot is off-screen: pan or zoom the canvas.</p>}
+      {targetOffScreen && <p className="text-[10px] text-zinc-500">{step.stepType === 'connect' ? 'Part of the connection is' : 'The highlighted spot is'} off-screen: pan or zoom the canvas.</p>}
       {extraNodesText && (
         <p role="alert" className="flex items-start gap-1.5 rounded-md bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-300">
           <CircleAlert size={12} className="mt-px shrink-0" /> <span>{extraNodesText}</span>
@@ -187,7 +193,7 @@ export function StepTab({ level, step, code, hint, hintLoading, onAskHint, stdin
 
       {lastCheck && <CheckResultPanel result={lastCheck} expectedOutput={expectedOutput} />}
 
-      <div className="flex items-center gap-1 pt-0.5">
+      <div className="flex flex-wrap items-center gap-1 pt-0.5">
         <CheckButton step={step} onCheck={check} />
         <button
           type="button"

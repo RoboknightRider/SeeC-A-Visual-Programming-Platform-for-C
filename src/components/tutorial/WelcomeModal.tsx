@@ -2,35 +2,21 @@ import React from 'react';
 import { Cpu, GraduationCap, MousePointerClick, Play, Sparkles, X } from 'lucide-react';
 import { useTutorial } from './TutorialContext';
 
-export const WELCOME_SEEN_KEY = 'seec_has_seen_welcome';
-
-const hasSeenWelcome = () => {
-  try { return localStorage.getItem(WELCOME_SEEN_KEY) === 'true'; } catch { return true; }
-};
-const markWelcomeSeen = () => {
-  try { localStorage.setItem(WELCOME_SEEN_KEY, 'true'); } catch { /* blocked storage: show again next time */ }
-};
-
 const FEATURES = [
   { icon: MousePointerClick, title: 'Build with blocks', text: 'Drag nodes onto the canvas and connect them. SeeC writes the matching C code as you go.' },
   { icon: Play, title: 'Run it for real', text: 'Compile and run your program with one click and watch the output in the terminal.' },
   { icon: Sparkles, title: 'Learn by playing', text: 'Every node is a short level with step-by-step guidance and an AI tutor you can ask anytime.' },
 ];
 
-/** First-visit onboarding. Shown once per browser (localStorage `seec_has_seen_welcome`). */
+/** First-visit onboarding. Shown once per browser, and again after the learner resets their progress. */
 export function WelcomeModal() {
-  const { levels, startLevel, openLevelSelector } = useTutorial();
-  const [open, setOpen] = React.useState(() => !hasSeenWelcome());
+  const { startTour, openLevelSelector, welcomeOpen: open, closeWelcome: close } = useTutorial();
   const [error, setError] = React.useState<string | null>(null);
   const startButtonRef = React.useRef<HTMLButtonElement>(null);
 
-  const close = React.useCallback(() => {
-    markWelcomeSeen();
-    setOpen(false);
-  }, []);
-
   React.useEffect(() => {
     if (!open) return;
+    setError(null);
     startButtonRef.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') close(); };
     window.addEventListener('keydown', onKeyDown);
@@ -39,9 +25,8 @@ export function WelcomeModal() {
 
   if (!open) return null;
 
-  const firstLevel = levels[0];
   const startTutorial = () => {
-    if (firstLevel && startLevel(firstLevel.id)) close();
+    if (startTour()) close();
     else setError('Stop the running program first, then start the tutorial.');
   };
 
@@ -85,8 +70,8 @@ export function WelcomeModal() {
         </ul>
 
         <p className="mb-4 text-sm text-zinc-300">
-          New to C? The tutorial starts with <span className="font-semibold text-emerald-400">{firstLevel?.displayName ?? 'the basics'}</span> and
-          takes about two minutes per level. There are {levels.length} levels in all.
+          New here? Start with <span className="font-semibold text-emerald-400">Level 0</span>, a one-minute look around the screen. Then
+          build your first program, one short level at a time.
         </p>
 
         {error && <p role="alert" className="mb-3 text-xs text-amber-400">{error}</p>}

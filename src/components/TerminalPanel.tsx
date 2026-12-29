@@ -44,7 +44,7 @@ export const TerminalPanel = React.memo(({
       else blocks.push({ color, lines: [line] });
     }
     return blocks.map(({ color, lines: text }, i) => (
-      <div key={i} className={`whitespace-pre-wrap break-all [overflow-wrap:anywhere] max-w-full leading-5 ${color}`}>
+      <div key={i} className={`whitespace-pre-wrap break-all [overflow-wrap:anywhere] max-w-full leading-[1.65] ${color}`}>
         {text.join('\n')}
       </div>
     ));
@@ -66,6 +66,7 @@ export const TerminalPanel = React.memo(({
 
   return (
     <div
+      data-tour="terminal"
       className={cn(
         "border-t border-zinc-800 bg-zinc-900/90 backdrop-blur-md flex flex-col w-full min-w-0",
         isResizing ? "transition-none" : "transition-all duration-300"
@@ -112,7 +113,7 @@ export const TerminalPanel = React.memo(({
         <>
           <div
             ref={logRef}
-            className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-4 font-mono text-xs text-zinc-300 bg-black/20"
+            className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-4 font-mono text-[length:calc(var(--code-size)-2px)] text-zinc-300 bg-black/20"
           >
             {lines.length === 0 && <div className="text-zinc-600 italic">No output yet. Run or Debug the program to see results.</div>}
             {logRows}

@@ -1,6 +1,6 @@
 /** What the tutorial keeps in the browser: finished levels, and the level in progress. */
 import type { Edge, Node } from '@xyflow/react';
-import { readJson, writeJson } from '../../lib/storage';
+import { readJson, readText, writeJson, writeText } from '../../lib/storage';
 import { getLevel, type TutorialLevel } from '../../services/tutorApi';
 import type { FlowSnapshot } from '../canvas/flowData';
 import type { ProgressStore } from './types';
@@ -15,11 +15,17 @@ export const emptyProgress = (): ProgressStore => ({ version: 1, levels: {}, unl
 export function loadProgress(): ProgressStore {
   const saved = readJson(PROGRESS_KEY);
   return saved?.version === 1 && saved.levels && typeof saved.levels === 'object'
-    ? { version: 1, levels: saved.levels, unlockAll: Boolean(saved.unlockAll) }
+    ? { version: 1, levels: saved.levels, unlockAll: Boolean(saved.unlockAll), tourDone: Boolean(saved.tourDone),
+      skipped: Array.isArray(saved.skipped) ? saved.skipped : [] }
     : emptyProgress();
 }
 
 export const saveProgress = (progress: ProgressStore) => writeJson(PROGRESS_KEY, progress);
+
+const WELCOME_SEEN_KEY = 'seec_has_seen_welcome';
+/** Whether the welcome card was closed. With storage blocked it shows on every visit. */
+export const hasSeenWelcome = () => readText(WELCOME_SEEN_KEY) === 'true';
+export const saveWelcomeSeen = (seen: boolean) => writeText(WELCOME_SEEN_KEY, seen ? 'true' : null);
 
 // ---------------------------------------------------------------------------
 // In-progress level (survives a page refresh)
@@ -55,7 +61,8 @@ const stepIdsOf = (level: TutorialLevel) => level.tutorialSteps.map((s, i) => s.
 
 /** A flow without React Flow's runtime fields; the field values are copied. */
 export const slimFlow = (flow: FlowSnapshot): FlowSnapshot => ({
-  nodes: flow.nodes.map(({ id, type, position, data }) => ({ id, type, position: { ...position }, data: { ...data } }) as Node),
+  nodes: flow.nodes.map(({ id, type, position, data, sourcePosition, targetPosition }) =>
+    ({ id, type, position: { ...position }, data: { ...data }, sourcePosition, targetPosition }) as Node),
   edges: flow.edges.map(({ id, source, target, sourceHandle, targetHandle }) => ({ id, source, target, sourceHandle, targetHandle }) as Edge),
 });
 

@@ -1,3 +1,4 @@
+import { getAISettings } from '../settings';
 import { NO_TIMEOUT, isUnreachable, postJson } from './http';
 import { requiredConnections, type TutorialLevel, type TutorialStep } from './levels';
 import { TUTOR_OFFLINE_TEXT, getTutorPreference } from './status';
@@ -19,6 +20,11 @@ export interface Hint {
   /** Set when the AI couldn't answer, saying why (server offline, model out of memory, ...). */
   notice?: string;
 }
+
+/** What the tutor server accepts at most (LearnerContext in rag/rag_server.py); a longer request is refused. */
+export const trimContext = ({ code, canvas, compilerErrors }: LearnerContext): LearnerContext => ({
+  code: code.slice(0, 50_000), canvas: canvas.slice(0, 3000), compilerErrors: compilerErrors.slice(-3000),
+});
 
 /** A hint built from the step itself; mirrors static_hint() in rag/steps.py. */
 export function staticHint(step: TutorialStep): string {
@@ -43,11 +49,11 @@ export async function fetchHint(args: LearnerContext & {
   attempts: number;
   lastAction?: string | null;
 }): Promise<Hint> {
-  const { level, stepIndex, attempts, lastAction, code, canvas, compilerErrors } = args;
+  const { level, stepIndex, attempts, lastAction } = args;
   try {
     return await postJson<Hint>('/api/tutor/hint', {
-      levelId: level.id, stepIndex, attempts, lastAction: lastAction ?? null, code, canvas, compilerErrors,
-      tutorMode: getTutorPreference(),
+      levelId: level.id, stepIndex, attempts, lastAction: lastAction?.slice(0, 300) ?? null, ...trimContext(args),
+      tutorMode: getTutorPreference(), settings: getAISettings(),
     }, NO_TIMEOUT);
   } catch (error) {
     const why = isUnreachable(error)

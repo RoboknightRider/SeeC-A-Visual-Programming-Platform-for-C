@@ -1,7 +1,9 @@
 import { Position, type Edge, type Node } from '@xyflow/react';
 import { NODE_REGISTRY } from '../components/Nodes';
+import { GRID_SIZE } from './flowPorts';
+import type { NodeLayout } from './settings';
 
-export const GRID_SIZE = 5;
+export { GRID_SIZE };
 
 export const snapToGrid = (val: number) => Math.round(val / GRID_SIZE) * GRID_SIZE;
 
@@ -11,14 +13,9 @@ const LAYOUT_CONFIG = {
   defaultNodeHeight: GRID_SIZE * 21,
   startX: GRID_SIZE * 3,
   startY: GRID_SIZE * 3,
-  minIndentStep: GRID_SIZE * 4,
-  maxIndentStep: GRID_SIZE * 8,
-  indentStepFactor: 0.35,
-  minLineGap: GRID_SIZE * 2,     // Uniform vertical gap (2 grid units)
-  sectionGap: GRID_SIZE * 4,     // Extra gap between functions/sections (4 grid units)
+  /** The empty space between a node and the one after it, everywhere and in both directions. */
+  gap: GRID_SIZE * 6,
 } as const;
-
-type Placement = { id: string; indentLevel: number };
 
 const getRegistryItem = (node: Node) =>
   NODE_REGISTRY[(node.data as { type?: string } | undefined)?.type || (node.type as string)];
@@ -50,11 +47,19 @@ const getNodeDimensions = (node: Node) => {
   return { width, height };
 };
 
+/** Where a node's connections come in and go out; the node draws its handles there (NodeHelpers.tsx). */
+export const handleSides = (direction: NodeLayout) => (direction === 'horizontal'
+  ? { targetPosition: Position.Left, sourcePosition: Position.Right }
+  : { targetPosition: Position.Top, sourcePosition: Position.Bottom });
+
 /**
- * Lays nodes out top-to-bottom like source code: each `next` chain is one column and
- * `body` children are indented under their container (if/while/function...).
+ * Lays nodes out so that every wire is one straight line and neighbours are always the same distance
+ * apart. Vertical: each `next` chain is a column, and a body is a column of its own to the right of
+ * its container (if/while...), starting level with it. Horizontal: the same with rows, and a body
+ * is below its container.
  */
-export const layoutCodeLike = (nodes: Node[], edges: Edge[]) => {
+export const layoutCodeLike = (nodes: Node[], edges: Edge[], direction: NodeLayout = 'vertical') => {
+  const horizontal = direction === 'horizontal';
   const nodeById = new Map(nodes.map((node) => [node.id, node]));
   const nextBySource = new Map<string, string>();
   const bodyBySource = new Map<string, string>();
@@ -99,78 +104,58 @@ export const layoutCodeLike = (nodes: Node[], edges: Edge[]) => {
     .filter((node) => getRegistryItem(node)?.hidePrevHandle)
     .map((node) => node.id);
 
-  const placed = new Set<string>();
-  const blockTrees: Placement[][] = [];
+  const { startX, startY, gap } = LAYOUT_CONFIG;
+  const positions = new Map<string, { x: number; y: number }>();
+  /** The first node of each body: it is entered from its container's side. */
+  const inBody = new Set<string>();
 
-  const placeBlock = (nodeId: string, indentLevel: number, currentTree: Placement[]) => {
-    if (placed.has(nodeId)) return;
-
-    const node = nodeById.get(nodeId);
-    if (!node) return;
-
-    currentTree.push({ id: nodeId, indentLevel });
-    placed.add(nodeId);
-
-    const registry = getRegistryItem(node);
-    const bodyTarget = bodyBySource.get(nodeId);
-
-    if (bodyTarget) {
-      const isContainer = registry?.category === 'Structure' || registry?.category === 'Control' || registry?.hidePrevHandle;
-      placeBlock(bodyTarget, indentLevel + (isContainer ? 1 : 0), currentTree);
+  /** Places a chain with everything inside its nodes; returns where it ends. */
+  const placeChain = (startId: string, startX: number, startY: number): { right: number; bottom: number } => {
+    let x = startX;
+    let y = startY;
+    let right = x;
+    let bottom = y;
+    for (let id: string | undefined = startId; id !== undefined && nodeById.has(id) && !positions.has(id); id = nextBySource.get(id)) {
+      const { width, height } = getNodeDimensions(nodeById.get(id)!);
+      positions.set(id, { x, y });
+      let end = { right: x + width, bottom: y + height };
+      const body = bodyBySource.get(id);
+      if (body !== undefined && nodeById.has(body) && !positions.has(body)) {
+        inBody.add(body);
+        const inside = horizontal ? placeChain(body, x, end.bottom + gap) : placeChain(body, end.right + gap, y);
+        end = { right: Math.max(end.right, inside.right), bottom: Math.max(end.bottom, inside.bottom) };
+      }
+      right = Math.max(right, end.right);
+      bottom = Math.max(bottom, end.bottom);
+      // The next node starts after the body, so nothing ends up on top of it.
+      if (horizontal) x = end.right + gap;
+      else y = end.bottom + gap;
     }
-
-    const nextTarget = nextBySource.get(nodeId);
-    if (nextTarget) {
-      placeBlock(nextTarget, indentLevel, currentTree);
-    }
+    return { right, bottom };
   };
 
+  let y: number = startY;
+  /** Horizontal: nodes that stand alone (Include, Define...) share a row. Where the next one goes, and how low the row reaches. */
+  let shared: { x: number; bottom: number } | null = null;
   // Preferred roots first, then other roots, then anything left over (e.g. cycles).
-  [...preferredRoots, ...rootIds, ...sortedNodes.map((node) => node.id)].forEach((rootId) => {
-    if (placed.has(rootId)) return;
-    const tree: Placement[] = [];
-    placeBlock(rootId, 0, tree);
-    if (tree.length > 0) {
-      blockTrees.push(tree);
+  for (const id of [...preferredRoots, ...rootIds, ...sortedNodes.map((node) => node.id)]) {
+    if (positions.has(id)) continue;
+    const alone = horizontal && !nextBySource.has(id) && !bodyBySource.has(id);
+    if (!alone && shared) {
+      y = shared.bottom + gap;
+      shared = null;
     }
-  });
+    const end = placeChain(id, shared?.x ?? startX, y);
+    if (alone) shared = { x: end.right + gap, bottom: Math.max(shared?.bottom ?? 0, end.bottom) };
+    else y = end.bottom + gap;
+  }
 
-  const allPlacements = blockTrees.flat();
-  const avgPlacementWidth = allPlacements.length
-    ? allPlacements.reduce((sum, p) => sum + getNodeDimensions(nodeById.get(p.id)!).width, 0) / allPlacements.length
-    : LAYOUT_CONFIG.defaultNodeWidth;
-
-  const indentStep = snapToGrid(Math.max(
-    LAYOUT_CONFIG.minIndentStep,
-    Math.min(LAYOUT_CONFIG.maxIndentStep, Math.round(avgPlacementWidth * LAYOUT_CONFIG.indentStepFactor))
-  ));
-
-  const positions = new Map<string, { x: number; y: number }>();
-  let currentY = LAYOUT_CONFIG.startY;
-
-  blockTrees.forEach((tree, treeIndex) => {
-    tree.forEach(({ id, indentLevel }) => {
-      const { height } = getNodeDimensions(nodeById.get(id)!);
-
-      positions.set(id, {
-        x: LAYOUT_CONFIG.startX + indentLevel * indentStep,
-        y: currentY,
-      });
-
-      // Snap the measured height UP to the grid so rows stay grid-aligned
-      currentY += Math.ceil(height / GRID_SIZE) * GRID_SIZE + LAYOUT_CONFIG.minLineGap;
-    });
-
-    if (treeIndex < blockTrees.length - 1) {
-      currentY += LAYOUT_CONFIG.sectionGap;
-    }
-  });
-
+  const sides = handleSides(direction);
+  const bodySides = { ...sides, targetPosition: horizontal ? Position.Top : Position.Left };
   return {
     nodes: nodes.map((node) => ({
       ...node,
-      targetPosition: Position.Top,
-      sourcePosition: Position.Bottom,
+      ...(inBody.has(node.id) ? bodySides : sides),
       position: positions.get(node.id) || node.position,
     })),
     edges,

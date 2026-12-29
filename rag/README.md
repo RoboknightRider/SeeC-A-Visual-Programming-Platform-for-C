@@ -81,6 +81,10 @@ npm uses the repo's `.venv` when it works, else the installed Python with the mo
 Set `PYTHON` to an interpreter's path to choose another one.
 `http://127.0.0.1:8000/api/tutor/health` shows the status of each part.
 
+The page reaches the tutor through the app server (`server/tutorProxy.ts`), so forwarding port 3000
+alone is enough. Anyone who opens a forwarded address can compile and run C programs on your
+computer, so keep it private.
+
 ## Online mode and Local Offline Mode
 
 The tutor answers hints and chat in one of two ways, and switches by itself:
@@ -148,6 +152,41 @@ The prompt also lists SeeC's real node names, so the model has no reason to inve
 in the part of the prompt that never changes, which llama-server reads once and reuses. If no model
 is available, a card on the topic is shown instead of an error. `SEEC_GUIDE_ANSWERS=off` always lets
 the model write the answer.
+
+## What the learner can tune
+
+The app's **Settings** are kept in the browser and sent with every hint and chat question (`AISettings` in
+`src/shared/ai.ts` and `rag_server.py`):
+
+| Setting | Default | Applies to |
+| --- | --- | --- |
+| Answer length | Normal | Chat answers, online and offline |
+| Warn about uncertain code | On, at `SEEC_LOCAL_MIN_LOGPROB` | Offline chat and hints |
+| Creativity (temperature) | 0.3 | Offline chat and hints |
+| Ready-made guides | On | Offline chat; `SEEC_GUIDE_ANSWERS=off` turns them off for everyone |
+| Look things up online | On | Offline chat; `SEEC_WEB_SEARCH=off` turns it off for everyone |
+
+## How sure the local model is
+
+llama-server reports how probable the model found each token it wrote. When the average log-probability
+of the code in an answer is **-0.030 or lower**, the code counts as likely wrong:
+
+- **Chat:** a guide card on the topic is shown instead, or else the answer with a warning above it.
+- **Hints:** the step's written hint is shown instead.
+- **The app's own Offline AI** (no tutor server): the answer gets the same warning.
+
+If the compile check had the program corrected, the corrected one is judged.
+
+A confident model can still copy the reference example instead of answering. So a whole-program card that
+only shares a few words with the question isn't given to it (`RELATED` in `guide_cards.py`), it is told when
+the question has other numbers than the example, and an unchanged copy gets the warning too.
+
+Answers without a code block aren't judged. The limit comes from the Qwen2.5-Coder 1.5B benchmark (seed 42;
+seeds 67 and 69 gave -0.022). It doesn't make the model better, and it is weak: on 80 answers to
+`eval/datasets/tutor_qa.json` it flagged 54 of the 58 with code, of which 14 were wrong. Measure it again
+for another model. The learner can change the limit or turn the check off in the app's **Settings**;
+`SEEC_LOCAL_MIN_LOGPROB` (in `.env` or the environment) sets what is used until they do.
+The in-process backend doesn't report probabilities, so nothing is checked there.
 
 ## Checking the code the model writes
 
@@ -338,6 +377,7 @@ saying why. These values are at the top of `rag_server.py` (prompt and answer si
 | `SEEC_SEARXNG_URL` | | Optional SearXNG instance searched first, e.g. `http://localhost:8888` |
 | `SEEC_CLOUD_MODEL` | `gemini-3.5-flash-lite` | Gemini model for Online mode and the app's Chatbox |
 | `SEEC_LLM_BACKEND` | `auto` | Local model: `auto`, `server` (always use `SEEC_LLM_URL`), `inprocess` (always llama-cpp-python), `off` |
+| `SEEC_LOCAL_MIN_LOGPROB` | `-0.030` | Code in a local answer is flagged at or below this average log-probability; `off` turns it off; see "How sure the local model is" |
 | `SEEC_LLM_URL` | `http://127.0.0.1:8080/v1/chat/completions` | The app's llama-server endpoint |
 | `SEEC_MODEL_PATH` | `models/seec-tutor.gguf` | GGUF file for the in-process backend |
 | `SEEC_CTX` | `2048` | Context size in tokens |

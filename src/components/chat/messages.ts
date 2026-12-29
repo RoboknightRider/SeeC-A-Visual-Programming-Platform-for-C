@@ -8,7 +8,7 @@ export interface Message {
   text: string;
   provider?: AIProvider;
   /** Where the answer came from and whether its code was checked. */
-  details?: Pick<ChatReply, 'webLookup' | 'codeCheck' | 'codeNote' | 'nodeGuide'>;
+  details?: Pick<ChatReply, 'webLookup' | 'codeCheck' | 'codeNote' | 'nodeGuide' | 'unsure'>;
   /** A remark under the answer, e.g. that Online AI wasn't available. */
   note?: string;
   /** A problem or a notice, not something the AI said: never sent back as chat history. */
@@ -49,16 +49,17 @@ export interface MessageSegment {
   language?: string;
 }
 
-/** Splits an answer into its text and its ``` code blocks, which get a Copy button. */
+/** Splits an answer into its text and its ``` code blocks, which get a Copy button. A block that was
+ *  cut off (the answer got too long) runs to the end. */
 export function parseSegments(text: string): MessageSegment[] {
   const segments: MessageSegment[] = [];
   const addText = (content: string) => {
     if (content.trim()) segments.push({ type: 'text', content: content.trim() });
   };
   let end = 0;
-  for (const block of text.matchAll(/```([\w-]*)\s*([\s\S]*?)```/g)) {
+  for (const block of text.matchAll(/```([\w-]*)\s*([\s\S]*?)(?:```|$)/g)) {
     addText(text.slice(end, block.index));
-    segments.push({ type: 'code', content: block[2].trim(), language: block[1] || undefined });
+    if (block[2].trim()) segments.push({ type: 'code', content: block[2].trim(), language: block[1] || undefined });
     end = block.index + block[0].length;
   }
   addText(text.slice(end));

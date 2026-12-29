@@ -1,0 +1,1603 @@
+{
+ "model": "gemini-3.5-flash-lite",
+ "runs": {
+  "D-C1|norag": {
+   "id": "D-C1",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 3.13,
+   "prompt_chars": 16097,
+   "answer": "Your while loop runs forever because the variable `i` never changes, so the condition `i < 5` remains true forever. \n\nTo fix it, you need to change the value of `i` inside the loop so that it eventually reaches 5 and stops the condition from being true.\n\nA **while loop** is a loop that repeats a block of code as long as its condition stays true. In SeeC, you can do this by placing an Assign node inside the loop's Body handle to add 1 to `i` during each repeat.\n\nHere is a complete C program that shows how to stop the loop:\n\n```c\n#include <stdio.h>\n\nint main() {\n    int i = 0;\n    while (i < 5) {\n        printf(\"%d\", i);\n        i = i + 1;\n    }\n    return 0;\n}\n```\n\nThis program prints `01234` and then stops safely.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "S-C1|norag": {
+   "id": "S-C1",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 3.32,
+   "prompt_chars": 16089,
+   "answer": "To make your `Printf` node run only when the age is 18 or more, you need to use an `If` node with its condition set to check the age variable. \n\nTo connect them, wire the `Body` handle on the right side of the `If` node to the `Prev` handle at the top of your `Printf` node.\n\nHere is how it works step by step:\n1. An **If** node checks a condition. If the condition is true, it runs whatever code is attached inside its body.\n2. The **Body** handle is the special dot on the right side of the `If` node. Wires coming out of a `Body` handle mean \"do this inside the `If` block.\"\n3. Place a `Variable` node or a `Math` node to check if your age variable is greater than or equal to 18, and place that condition inside the `If` node's boxes.\n\nHere is a short C program that shows how this looks in code:\n\n```c\n#include <stdio.h>\n\nint main() {\n    int age = 18;\n    if (age >= 18) {\n        printf(\"You are an adult!\\n\");\n    }\n    return 0;\n}\n```\n\nThis program prints:\n```text\nYou are an adult!\n```",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "S-S4|norag": {
+   "id": "S-S4",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 3.04,
+   "prompt_chars": 16075,
+   "answer": "To add a note to your program that the compiler ignores, you can use the **Comment** node. \n\nTo use it, find the **Comment** node in the palette on the left and drag it onto the canvas. Then, type your note into the text box on the node. You can wire its Next handle into your program sequence, or leave it standing on its own since comments don't affect how the program runs.\n\n```c\n#include <stdio.h>\n\nint main() {\n    // This is a note that does not change the program\n    printf(\"Hello, World!\\n\");\n    return 0;\n}\n```\n\nThis program prints:\n```text\nHello, World!\n```",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "R-C1|rag": {
+   "id": "R-C1",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 1.49,
+   "prompt_chars": 16454,
+   "answer": "It prints the final sum of those numbers, which is 55.\n\nTo add numbers from 1 to 10 in C, we can use a loop that repeats ten times. We need a `Variable` node to keep track of the total sum, starting at 0, and another variable for the loop counter starting at 1. Inside the loop, we add the counter to our sum.\n\nHere is a complete C program that does this:\n\n```c\n#include <stdio.h>\n\nint main() {\n    int n = 10;\n    int sum = 0;\n    for (int i = 1; i <= n; i++) {\n        sum += i;\n    }\n    printf(\"Sum: %d\\n\", sum);\n    return 0;\n}\n```\n\nThis program prints:\n```text\nSum: 55\n```",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "R-S2|rag": {
+   "id": "R-S2",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 1.61,
+   "prompt_chars": 16484,
+   "answer": "This code prints the number `8`. \n\nHere is how it works step by step:\n1. `int x = 5;` creates a whole number **Variable** named `x` and stores the value `5` in it.\n2. `x = x + 3;` takes the current value of `x` (which is 5), adds 3 to it using a **Math** operation, and stores the new total (8) back into `x` using an **Assign** operation.\n3. `printf(\"%d\", x);` uses a **Printf** node to print the value of `x` to the terminal. The `%d` placeholder tells C to print it as a whole number.\n\nHere is a complete C program you can run on your canvas:\n\n```c\n#include <stdio.h>\n\nint main() {\n    int x = 5;\n    x = x + 3;\n    printf(\"%d\", x);\n    return 0;\n}\n```\n\nThis prints `8`.",
+   "coverage": 1.0,
+   "covered": [
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "D-C3|rag": {
+   "id": "D-C3",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 3.18,
+   "prompt_chars": 16951,
+   "answer": "Your loop runs four times instead of three, and it goes past the end of your array, which causes strange behavior.\n\nIn C, counting starts at zero. An array of size 3 like `int nums[3]` has only three boxes, indexed `0`, `1`, and `2`. Your loop condition uses `<=` instead of `<`, so `i` takes the values `0`, `1`, `2`, and `3`. When `i` is `3`, `scanf` tries to write to `nums[3]`, which is outside your array. This overwrites nearby memory, leading to strange bugs or crashes. Changing the condition to `i < 3` fixes it.\n\nHere is a complete C program showing how to safely read three numbers into an array using a loop:\n\n```c\n#include <stdio.h>\n\nint main() {\n    int nums[3];\n    for (int i = 0; i < 3; i++) {\n        scanf(\"%d\", &nums[i]);\n    }\n    printf(\"Done!\\n\");\n    return 0;\n}\n```\n\nThis program prints `Done!` after successfully reading the three numbers.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "P4|rag": {
+   "id": "P4",
+   "set": "program",
+   "condition": "rag",
+   "seconds": 1.77,
+   "prompt_chars": 16695,
+   "answer": "To find the largest number in an array, you can start by assuming the first item is the biggest, and then check each of the other numbers to see if any of them are larger.\n\nHere is how it works step by step:\n1. Create an **Array** node to hold your numbers `{4, 9, 2, 7}`.\n2. Create a **Variable** node for your maximum value and set it to the first item in the array, `nums[0]`. Always start with the first element rather than `0`, because if all your numbers were negative, `0` would incorrectly win!\n3. Use a **For** loop to go through the rest of the array items one by one.\n4. Inside the loop, use an **If** node to check if the current array item is greater than your current maximum. If it is, update your maximum variable with the new, larger value using an **Assign** node.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int nums[4] = {4, 9, 2, 7};\n    int max = nums[0];\n    for (int i = 1; i < 4; i++) {\n        if (nums[i] > max) {\n            max = nums[i];\n        }\n    }\n    printf(\"Max: %d\\n\", max);\n    return 0;\n}\n```\nThis program prints:\n```text\nMax: 9\n```",
+   "correct": true,
+   "why": "",
+   "output": "Max: 9\n"
+  },
+  "P11|rag": {
+   "id": "P11",
+   "set": "program",
+   "condition": "rag",
+   "seconds": 2.25,
+   "prompt_chars": 16460,
+   "answer": "Here is a C program that prints the multiplication table of 6 up to 12.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int n = 6;\n    for (int i = 1; i <= 12; i++) {\n        printf(\"%d x %d = %d\\n\", n, i, n * i);\n    }\n    return 0;\n}\n```\n\nThis program will print lines like `6 x 1 = 6`, `6 x 2 = 12`, all the way up to `6 x 12 = 72`. \n\nHere is how it works step by step:\n1. **Include node**: `#include <stdio.h>` lets your program use the `printf` function to print text to the screen.\n2. **Main node**: `int main()` is the starting point of every C program.\n3. **Variable node**: `int n = 6;` creates a variable to store the number 6, which is the base number for our table.\n4. **For node**: `for (int i = 1; i <= 12; i++)` creates a loop that starts at `1` and repeats as long as `i` is less than or equal to `12`, adding `1` to `i` (`i++`) after each turn.\n5. **Printf node**: Inside the loop, `printf(\"%d x %d = %d\\n\", n, i, n * i);` prints each line. The `%d` symbols act as placeholders for numbers: the first `%d` takes `n`, the second takes `i`, and the third calculates the multiplication `n * i`.",
+   "correct": true,
+   "why": "",
+   "output": "6 x 1 = 6\n6 x 2 = 12\n6 x 3 = 18\n6 x 4 = 24\n6 x 5 = 30\n6 x 6 = 36\n6 x 7 = 42\n6 x 8 = 48\n6 x 9 = 54\n6 x 10 = 60\n6 x 11 = 66\n6 x 12 = 72\n"
+  },
+  "S-S2|rag": {
+   "id": "S-S2",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 1.56,
+   "prompt_chars": 16515,
+   "answer": "The **Scanf** node reads what the user types and stores it in a variable. \n\nHere is how it works step by step:\n1. **Scanf** waits for the user to type something into the terminal while the program runs.\n2. It looks at the format specifier (like `%d` for a whole number) to know what kind of data to expect.\n3. It uses the `&` symbol (the address-of operator) to find the exact memory spot of your variable, so it can save the typed value right there.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int number;\n    printf(\"Type a number: \");\n    scanf(\"%d\", &number);\n    printf(\"You typed: %d\\n\", number);\n    return 0;\n}\n```\n\nWhen you run this program, it prints `Type a number: `, waits for you to type a number and press Enter, and then prints `You typed: ` followed by the number you entered.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "S-S5|rag": {
+   "id": "S-S5",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 2.81,
+   "prompt_chars": 16479,
+   "answer": "To create a named constant that never changes, you use the Define node in SeeC. It generates a `#define` statement in your C code.\n\nHere is how it works:\n1. Drag a **Define** node onto your canvas.\n2. In the Name box, type your constant's name (like `MAX`).\n3. In the Value box, type the number or text it represents (like `10`). Be careful not to type a semicolon or equals sign there.\n4. Use your new constant name anywhere in your program nodes just like a normal variable, and SeeC replaces it with your fixed value when it builds the code.\n\n```c\n#include <stdio.h>\n#define MAX 10\n\nint main() {\n    printf(\"The max value is %d\\n\", MAX);\n    return 0;\n}\n```\n\nThis program prints:\n`The max value is 10`",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "C-C3|norag": {
+   "id": "C-C3",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 1.96,
+   "prompt_chars": 16083,
+   "answer": "You need a `break` after each case so the program stops running as soon as it finds a match. If you leave it out, \"fall-through\" happens, meaning the program keeps running the code in all the cases below it until it hits a break or the end of the switch.\n\nIn C, a `Switch` node checks a value and jumps straight to the matching `Case` node. Without a `break` node at the end of that case, C doesn't stop. It just keeps executing the next lines, even if they belong to a different case! Sometimes this is done on purpose, but usually it is a bug.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int day = 2;\n    switch (day) {\n        case 1:\n            printf(\"Monday\\n\");\n            break;\n        case 2:\n            printf(\"Tuesday\\n\");\n            // Missing break here!\n        case 3:\n            printf(\"Wednesday\\n\");\n            break;\n        default:\n            printf(\"Other day\\n\");\n    }\n    return 0;\n}\n```\n\nThis program prints:\n```text\nTuesday\nWednesday\n```",
+   "coverage": 0.5,
+   "covered": [
+    false,
+    true
+   ],
+   "misconceptions": [],
+   "correct": false
+  },
+  "P9|rag": {
+   "id": "P9",
+   "set": "program",
+   "condition": "rag",
+   "seconds": 2.1,
+   "prompt_chars": 16497,
+   "answer": "To print the first 8 Fibonacci numbers, you just need to change the loop so it repeats 8 times instead of 7. \n\nHere is how the program works step by step:\n1. We start by creating two integer variables using the **Variable** node: one named `a` set to `0`, and one named `b` set to `1`. These are the first two numbers of the Fibonacci series.\n2. We use a **For** loop to repeat our steps 8 times. We set its condition to start at `0` and run while `i` is less than `8`.\n3. Inside the loop's **Body**, we use a **Printf** node to print the current value of `a`.\n4. Then, we calculate the next number by adding `a` and `b` together and storing it in a new variable called `next`.\n5. Finally, we update our values: we assign `b` to `a`, and then assign `next` to `b` so they are ready for the next loop.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int a = 0;\n    int b = 1;\n    for (int i = 0; i < 8; i++) {\n        printf(\"%d \", a);\n        int next = a + b;\n        a = b;\n        b = next;\n    }\n    return 0;\n}\n```\n\nThis program prints: `0 1 1 2 3 5 8 13`",
+   "correct": true,
+   "why": "",
+   "output": "0 1 1 2 3 5 8 13 "
+  },
+  "C-C5|norag": {
+   "id": "C-C5",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 4.16,
+   "prompt_chars": 16083,
+   "answer": "The main difference is that `#define` creates a simple text replacement before the program is compiled, while a variable reserves computer memory to store a value while the program runs.\n\nHere is how they work step by step:\n\n1. **`#define PI 3.14` (Macro)**: This is a preprocessor directive. Before your code is compiled, SeeC replaces every name `PI` in your program with `3.14`. It does not use any memory.\n2. **`double pi = 3.14` (Variable)**: This creates a **Variable** node that occupies a specific spot in the computer's memory. Its value can be changed later in the program if needed.\n\n```c\n#include <stdio.h>\n\n#define PI 3.14\n\nint main() {\n    double pi = 3.14;\n    printf(\"Macro: %f\\n\", PI);\n    printf(\"Variable: %f\\n\", pi);\n    return 0;\n}\n```\n\nThis program prints:\n```text\nMacro: 3.140000\nVariable: 3.140000\n```",
+   "coverage": 0.6666666666666666,
+   "covered": [
+    true,
+    false,
+    true
+   ],
+   "misconceptions": [],
+   "correct": false
+  },
+  "S-C5|norag": {
+   "id": "S-C5",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 2.99,
+   "prompt_chars": 16064,
+   "answer": "To write your own function in SeeC and use it from **Main**, you use a **Define Func** node to create the function and a **Call Func** node to run it.\n\nA **Define Func** node creates a reusable block of code with its own name and return type. A **Call Func** node runs that function from inside your program.\n\nHere is a complete C program that defines a function called `greet` and calls it from **Main**:\n\n```c\n#include <stdio.h>\n\nvoid greet() {\n    printf(\"Hello from my function!\\n\");\n}\n\nint main() {\n    greet();\n    return 0;\n}\n```\n\nThis program prints:\n```text\nHello from my function!\n```\n\nTo build this in SeeC, place a **Define Func** node on the canvas outside your main program (since **Global Scope**, **Include**, **Define**, and **Define Func** nodes stand on their own). Put your **Printf** node inside the **Define Func** using its Body handle. Then, connect a **Call Func** node below your **Main** node and set its function name to match your **Define Func** node.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "P7|rag": {
+   "id": "P7",
+   "set": "program",
+   "condition": "rag",
+   "seconds": 1.85,
+   "prompt_chars": 16617,
+   "answer": "To reverse a string in C, we loop through its letters from both ends and swap them until we reach the middle. \n\nHere is how it works step by step:\n1. We store the word `\"hello\"` in a character array called `word[20]`. An array is a list of variables of the same type stored together in memory.\n2. We use `strlen(word)` to find how many letters are in the word.\n3. A `For` loop runs from the start of the word up to its middle.\n4. Inside the loop, we swap each letter on the left with its matching letter on the right using a temporary variable (`temp`). We use `length - 1 - i` to find the matching position from the end, remembering to subtract 1 because array counting starts at 0.\n5. Finally, we print the reversed word with `Printf`.\n\n```c\n#include <stdio.h>\n#include <string.h>\n\nint main() {\n    char word[20] = \"hello\";\n    int length = strlen(word);\n    for (int i = 0; i < length / 2; i++) {\n        char temp = word[i];\n        word[i] = word[length - 1 - i];\n        word[length - 1 - i] = temp;\n    }\n    printf(\"%s\\n\", word);\n    return 0;\n}\n```\n\nThis program prints:\n```text\nolleh\n```",
+   "correct": true,
+   "why": "",
+   "output": "olleh\n"
+  },
+  "R-C4|norag": {
+   "id": "R-C4",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 3.58,
+   "prompt_chars": 16095,
+   "answer": "To write and call a function in SeeC, you use a **Define Func** node to create the function and a **Call Func** node to use it. \n\nHere is how it works step by step:\n\n1. **Define Func:** This node creates a new function outside of `main`. You give it a return type (`int`), a name (`max`), and parameters (`int a, int b`) in its boxes.\n2. **Body (inside the function):** Connect an **If** node and **Return** nodes to check if `a` is greater than `b` and send back the larger number.\n3. **Call Func:** Inside your **Main** node, you use this node to call your `max` function with the values `3` and `7`.\n4. **Printf:** Connect a **Printf** node after the call to display the result on your screen.\n\n```c\n#include <stdio.h>\n\nint max(int a, int b) {\n    if (a > b) {\n        return a;\n    } else {\n        return b;\n    }\n}\n\nint main() {\n    int result = max(3, 7);\n    printf(\"The larger number is %d\\n\", result);\n    return 0;\n}\n```\n\nThis program prints:\n`The larger number is 7`",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "D-S1|rag": {
+   "id": "D-S1",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 2.35,
+   "prompt_chars": 16945,
+   "answer": "This error means C expected a semicolon (`;`) right before the `return` statement, but it found something else because you forgot to put one at the end of the line just above it.\n\nIn C, every statement must end with a semicolon so the compiler knows where one instruction ends and the next begins. If you leave it off the end of a line—like a `Printf` or `Variable` node—C gets confused when it reads `return` on the next line.\n\n```c\n#include <stdio.h>\n\nint main() {\n    printf(\"Hello World!\")\n    return 0;\n}\n```\n\nThis program prints an error because the `printf` line is missing a semicolon. Add a `;` at the end of that line, and the error will disappear!",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "D-C5|rag": {
+   "id": "D-C5",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 3.57,
+   "prompt_chars": 16850,
+   "answer": "That happens because C continues running the code in the next cases when a `break` statement is missing. This behavior is called **fall-through**.\n\nWhen C matches a `case`, it starts executing the statements there. If there is no `break` at the end of that case, C simply moves straight on into the next case and runs its code too, ignoring the next `case` label. To stop this and exit the `switch` block, you need to put a `break` statement at the end of each case.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int day = 1;\n\n    switch (day) {\n        case 1:\n            printf(\"Monday\\n\");\n            break;\n        case 2:\n            printf(\"Tuesday\\n\");\n            break;\n    }\n    return 0;\n}\n```\n\nThis program prints only `Monday`.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "D-S4|rag": {
+   "id": "D-S4",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 1.76,
+   "prompt_chars": 16552,
+   "answer": "Your program crashes because you forgot to put an ampersand (`&`) in front of the variable name `age`. \n\nWhen you use `scanf` to read a number, it needs to know the exact memory address where it should store the value you type. The ampersand tells `scanf` where that variable lives in memory. Without it, `scanf` tries to use the number stored inside `age` as a memory address, which causes a crash called a segmentation fault. To fix it, just change `age` to `&age`.\n\nHere is a short, complete program that shows how to use `scanf` correctly:\n\n```c\n#include <stdio.h>\n\nint main() {\n    int age = 0;\n    printf(\"Enter your age: \");\n    scanf(\"%d\", &age);\n    printf(\"You are %d years old.\\n\", age);\n    return 0;\n}\n```\n\nThis program prints a prompt asking for your age, waits for you to type a number using `scanf(\"%d\", &age)`, and then prints the number back out.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "P8|rag": {
+   "id": "P8",
+   "set": "program",
+   "condition": "rag",
+   "seconds": 3.41,
+   "prompt_chars": 16646,
+   "answer": "To count the vowels in a word, you can store the letters in a character array, loop through each letter, and check if it matches 'a', 'e', 'i', 'o', or 'u'. \n\nAn **array** is a collection of variables of the same type stored together in memory, allowing you to hold a whole word like `\"programming\"`. A **for loop** lets you repeat a set of steps for each letter, and an **if** statement lets you test whether a letter is a vowel. If it is, you add 1 to a **variable** named `count`.\n\nHere is a complete C program that does this:\n\n```c\n#include <stdio.h>\n\nint main() {\n    char word[20] = \"programming\";\n    int count = 0;\n    for (int i = 0; word[i] != '\\0'; i++) {\n        if (word[i] == 'a' || word[i] == 'e' || word[i] == 'i' || word[i] == 'o' || word[i] == 'u') {\n            count += 1;\n        }\n    }\n    printf(\"Vowels: %d\\n\", count);\n    return 0;\n}\n```\n\nThis program prints:\n```text\nVowels: 3\n```",
+   "correct": true,
+   "why": "",
+   "output": "Vowels: 3\n"
+  },
+  "P9|norag": {
+   "id": "P9",
+   "set": "program",
+   "condition": "norag",
+   "seconds": 4.78,
+   "prompt_chars": 16059,
+   "answer": "To print the first 8 Fibonacci numbers, you can use a `For` loop that adds up the two previous numbers to find the next one.\n\nIn C, the Fibonacci sequence starts with 0 and 1. Every number after that is the sum of the two numbers right before it. To make this in SeeC, you use a `Variable` node for each number you need to track, and a `For` loop to repeat the addition and printing step 8 times.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int n = 8;\n    int t1 = 0;\n    int t2 = 1;\n    int nextTerm;\n\n    for (int i = 1; i <= n; ++i) {\n        printf(\"%d \", t1);\n        nextTerm = t1 + t2;\n        t1 = t2;\n        t2 = nextTerm;\n    }\n    return 0;\n}\n```\n\nThis program prints:\n`0 1 1 2 3 5 8 13`",
+   "correct": true,
+   "why": "",
+   "output": "0 1 1 2 3 5 8 13 "
+  },
+  "C-S5|norag": {
+   "id": "C-S5",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 2.99,
+   "prompt_chars": 16029,
+   "answer": "You can write a comment in C by using a `Comment` node on your canvas, which SeeC turns into `//` in your code. \n\nA comment is simply a note for yourself or others reading your code, and the computer completely ignores it when running the program.\n\nTo add one, drag a `Comment` node from the palette onto your canvas, type your note into its box, and wire it into your program just like any other node.\n\n```c\n#include <stdio.h>\n\nint main() {\n    // This is a comment explaining the code\n    printf(\"Hello, World!\\n\");\n    return 0;\n}\n```\n\nThis program prints:\n`Hello, World!`",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "S-C3|rag": {
+   "id": "S-C3",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 2.96,
+   "prompt_chars": 16549,
+   "answer": "To change an element of an array in SeeC, you use an **Array Access** node set to change the value. \n\nHere is how it works:\n1. Add an **Array Access** node to your canvas and connect it into your program below **Main**.\n2. Type the name of your array, like `scores`, into the array box.\n3. Set the index to `1` (remember, C starts counting at zero, so the second element is at index 1).\n4. Choose the change action, and put `99` as the new value.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int scores[3] = {10, 20, 30};\n    scores[1] = 99;\n    printf(\"%d\\n\", scores[1]);\n    return 0;\n}\n```\n\nThis program prints `99`.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "P11|norag": {
+   "id": "P11",
+   "set": "program",
+   "condition": "norag",
+   "seconds": 3.11,
+   "prompt_chars": 16068,
+   "answer": "To print the multiplication table of 6 up to 12, you can use a loop that counts from 1 to 12 and multiplies each number by 6.\n\nA loop is a programming block that repeats a set of instructions over and over until a specific condition becomes false. By using a loop variable, you can change the number you multiply in each step.\n\nHere is a complete C program that does this:\n\n```c\n#include <stdio.h>\n\nint main() {\n    for (int i = 1; i <= 12; i++) {\n        printf(\"6 x %d = %d\\n\", i, 6 * i);\n    }\n    return 0;\n}\n```\n\nThis program prints:\n```text\n6 x 1 = 6\n6 x 2 = 12\n6 x 3 = 18\n6 x 4 = 24\n6 x 5 = 30\n6 x 6 = 36\n6 x 7 = 42\n6 x 8 = 48\n6 x 9 = 54\n6 x 10 = 60\n6 x 11 = 66\n6 x 12 = 72\n```",
+   "correct": true,
+   "why": "",
+   "output": "6 x 1 = 6\n6 x 2 = 12\n6 x 3 = 18\n6 x 4 = 24\n6 x 5 = 30\n6 x 6 = 36\n6 x 7 = 42\n6 x 8 = 48\n6 x 9 = 54\n6 x 10 = 60\n6 x 11 = 66\n6 x 12 = 72\n"
+  },
+  "P3|rag": {
+   "id": "P3",
+   "set": "program",
+   "condition": "rag",
+   "seconds": 6.54,
+   "prompt_chars": 16498,
+   "answer": "You can check if the number 7 is even or odd by dividing it by 2 and looking at the remainder. In C, we use the `%` operator, which gives us the remainder of a division.\n\nTo make this work step by step:\n1. Every program needs a **Main** node as the starting point.\n2. Use an **If** node to check the condition `7 % 2 == 0`.\n3. If the remainder is `0`, the number is even, so use a **Printf** node inside the **If** body to print \"Even\".\n4. Use an **Else** node with its own **Printf** node in the body to print \"Odd\" when the remainder is not `0`.\n\nHere is the complete C program:\n\n```c\n#include <stdio.h>\n\nint main() {\n    if (7 % 2 == 0) {\n        printf(\"Even\\n\");\n    } else {\n        printf(\"Odd\\n\");\n    }\n    return 0;\n}\n```\n\nThis program prints:\n```text\nOdd\n```",
+   "correct": true,
+   "why": "",
+   "output": "Odd\n"
+  },
+  "S-S1|norag": {
+   "id": "S-S1",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 3.64,
+   "prompt_chars": 16055,
+   "answer": "You use the Printf node in SeeC to print text on the screen. \n\nTo use it, drag a Printf node from the palette onto your canvas and wire it into your program below the Main node. Inside the Printf node's box, you can type the text you want to show, enclosed in double quotes. Behind the scenes, SeeC translates this into a standard C `printf` function call.\n\n```c\n#include <stdio.h>\n\nint main() {\n    printf(\"Hello, SeeC!\\n\");\n    return 0;\n}\n```\n\nThis program prints:\n```text\nHello, SeeC!\n```",
+   "coverage": 0.5,
+   "covered": [
+    true,
+    false
+   ],
+   "misconceptions": [],
+   "correct": false
+  },
+  "S-C2|norag": {
+   "id": "S-C2",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 1.83,
+   "prompt_chars": 16079,
+   "answer": "To print the numbers 1 to 5 in SeeC, you can use a **For** loop node or a **While** loop node connected below your **Main** node. Inside the loop, place a **Printf** node to print the current number.\n\nHere is how a loop works step by step:\n1. **Loop**: A loop repeats a set of steps as long as a condition is true. \n2. **Variable**: You use a **Variable** node, usually named `i`, to keep track of the current number.\n3. **Condition**: The loop checks if `i` is less than or equal to 5.\n4. **Body**: The **Body** handle connects to the nodes that run inside the loop—in this case, your **Printf** node and a math step to add 1 to `i` each time.\n\nHere is a complete C program that does this:\n\n```c\n#include <stdio.h>\n\nint main() {\n    int i = 1;\n    while (i <= 5) {\n        printf(\"%d\\n\", i);\n        i++;\n    }\n    return 0;\n}\n```\n\nThis program prints:\n```text\n1\n2\n3\n4\n5\n```",
+   "coverage": 0.6,
+   "covered": [
+    true,
+    false,
+    true,
+    false,
+    true
+   ],
+   "misconceptions": [],
+   "correct": false
+  },
+  "D-S2|norag": {
+   "id": "D-S2",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 4.81,
+   "prompt_chars": 16058,
+   "answer": "You get that message because the compiler found the name `x`, but you haven't told C what `x` is yet. \n\nIn C, every variable must be declared before you use it so the computer knows what kind of data it holds. \n\nTo fix this:\n1. Add a **Variable** node to your canvas.\n2. Set its name to `x` and choose a type like `int`.\n3. Connect it into your program above the place where `x` is used.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int x = 10;\n    printf(\"%d\\n\", x);\n    return 0;\n}\n```\n\nThis program prints `10`.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "P3|norag": {
+   "id": "P3",
+   "set": "program",
+   "condition": "norag",
+   "seconds": 4.51,
+   "prompt_chars": 16054,
+   "answer": "To check if 7 is even or odd in C, you can use the modulo operator (`%`) to see if there is a remainder when dividing by 2. If the remainder is 0, the number is even; otherwise, it is odd.\n\nHere is how it works step by step:\n1. We store the number 7 in a **variable**, which is a named box in memory that holds a value.\n2. We use an **If** node to test the condition: `number % 2 == 0`. The `%` sign gives the remainder of a division.\n3. If the remainder is 0, we print that the number is even. Otherwise, the **Else** node handles the odd case.\n\nHere is the complete C program:\n\n```c\n#include <stdio.h>\n\nint main() {\n    int number = 7;\n    \n    if (number % 2 == 0) {\n        printf(\"7 is even\\n\");\n    } else {\n        printf(\"7 is odd\\n\");\n    }\n    \n    return 0;\n}\n```\n\nThis program prints:\n```text\n7 is odd\n```",
+   "correct": true,
+   "why": "",
+   "output": "7 is odd\n"
+  },
+  "D-S2|rag": {
+   "id": "D-S2",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 3.8,
+   "prompt_chars": 16958,
+   "answer": "You get this error because C doesn't know what `x` is yet. Every variable in C must be created using a Variable node before you can use it.\n\nTo fix this, add a Variable node to your canvas, name it `x`, and connect it into your program above the place where you try to use it. \n\nHere is a complete C program that shows how a variable is declared and printed:\n\n```c\n#include <stdio.h>\n\nint main() {\n    int x;\n    x = 10;\n    printf(\"%d\", x);\n    return 0;\n}\n```\n\nThis program prints `10`.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "C-S2|rag": {
+   "id": "C-S2",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 4.66,
+   "prompt_chars": 16456,
+   "answer": "`%d` tells `printf` where to print a whole number, like an integer, inside your text. \n\nWhen your program runs, `printf` looks for `%d` and replaces it with the value of the variable you give it, matching them up in order. The `d` stands for \"decimal\" integer.\n\nHere is a complete C program using a Printf node and a Variable node:\n\n```c\n#include <stdio.h>\n\nint main() {\n    int score = 42;\n    printf(\"Your score is %d points\\n\", score);\n    return 0;\n}\n```\n\nThis program prints:\n`Your score is 42 points`",
+   "coverage": 0.5,
+   "covered": [
+    true,
+    false
+   ],
+   "misconceptions": [],
+   "correct": false
+  },
+  "R-C2|rag": {
+   "id": "R-C2",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 1.77,
+   "prompt_chars": 17086,
+   "answer": "In `grid[1][2]`, the value is `6`, and it refers to the element in the second row and the third column of the table.\n\nHere is how it works step by step:\n1. **Zero-based counting**: In C, counting always starts at `0`. So a 2D array with 2 rows and 3 columns has rows numbered `0` and `1`, and columns numbered `0`, `1`, and `2`.\n2. **First index (Row)**: The first number `[1]` picks the second row: `{{1, 2, 3}, {4, 5, 6}}` gives us the row `{4, 5, 6}`.\n3. **Second index (Column)**: The second number `[2]` picks the third item inside that row. Counting `0, 1, 2`, the third item in `{4, 5, 6}` is `6`.\n\nHere is a short program you can try:\n\n```c\n#include <stdio.h>\n\nint main() {\n    int grid[2][3] = {{1, 2, 3}, {4, 5, 6}};\n    printf(\"grid[1][2] = %d\\n\", grid[1][2]);\n    return 0;\n}\n```\n\nThis program prints:\n`grid[1][2] = 6`",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "D-S3|rag": {
+   "id": "D-S3",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 4.94,
+   "prompt_chars": 16890,
+   "answer": "By default, `Printf` prints everything on the same line because C doesn't start a new line automatically. \n\nTo fix this, you need to add a special newline character, `\\n`, inside your text so C knows when to break the line. \n\nHere is how it works:\n1. When SeeC runs a `Printf` node, it sends your text directly to the terminal.\n2. If you want the next print to appear below the first one, place `\\n` at the end of your first message.\n3. The backslash `\\` followed by `n` stands for a \"newline,\" telling the terminal to move down to the next row.\n\n```c\n#include <stdio.h>\n\nint main() {\n  printf(\"1\\n\");\n  printf(\"2\\n\");\n  return 0;\n}\n```\n\nThis program prints:\n```text\n1\n2\n```",
+   "coverage": 1.0,
+   "covered": [
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "R-S1|norag": {
+   "id": "R-S1",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 1.76,
+   "prompt_chars": 16042,
+   "answer": "To print \"Hello, World!\" in C, you use the standard `printf` function inside your `Main` node. \n\nHere is how it works in C:\n1. Every C program starts running inside a special function called `main`.\n2. The `#include <stdio.h>` line at the top tells the computer that we want to use input and output tools, which includes `printf`.\n3. `printf` stands for \"print formatted\", and it displays whatever text is inside the quotation marks onto the screen.\n4. The `\\n` at the end of the text is a newline character, which moves the cursor to the next line.\n5. Every statement in C must end with a semicolon (`;`).\n\n```c\n#include <stdio.h>\n\nint main() {\n    printf(\"Hello, World!\\n\");\n    return 0;\n}\n```\n\nWhen you run this program, it prints:\n```text\nHello, World!\n```",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "R-C3|rag": {
+   "id": "R-C3",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 5.18,
+   "prompt_chars": 16668,
+   "answer": "To keep asking for numbers until the user types `0` and then count them, you need a loop that checks the number and a variable to keep track of the count.\n\nHere is how it works, step by step:\n\n1. **Variables**: Create one variable for the number the user types, and another variable (like `count`) starting at `0` to count the inputs.\n2. **Loop**: A `While` loop is great here. Set its condition so it runs as long as the number is not `0`.\n3. **Inside the loop**: Ask for a number using `Scanf`, and add `1` to your `count` variable. \n4. **Result**: After the loop finishes, print the final count using `Printf`.\n\nHere is a complete C program that does this:\n\n```c\n#include <stdio.h>\n\nint main() {\n    int num = -1;\n    int count = 0;\n    while (num != 0) {\n        printf(\"Enter a number (0 to stop): \");\n        scanf(\"%d\", &num);\n        if (num != 0) {\n            count = count + 1;\n        }\n    }\n    printf(\"You entered %d numbers.\\n\", count);\n    return 0;\n}\n```\n\nIf you type `5`, `12`, `3`, and then `0`, this program prints:\n`You entered 3 numbers.`",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "R-C2|norag": {
+   "id": "R-C2",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 2.54,
+   "prompt_chars": 16073,
+   "answer": "`grid[1][2]` is `6` because it accesses the element in the second row and the third column, and C starts counting at zero.\n\nHere is how it works step by step:\n- **First bracket `[1]`**: This picks the second row, which contains `{4, 5, 6}`. Remember, C counts from 0, so row 0 is `{1, 2, 3}` and row 1 is `{4, 5, 6}`.\n- **Second bracket `[2]`**: This picks the third item inside that chosen row. In the row `{4, 5, 6}`, item 0 is `4`, item 1 is `5`, and item 2 is `6`.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int grid[2][3] = {{1, 2, 3}, {4, 5, 6}};\n    printf(\"%d\\n\", grid[1][2]);\n    return 0;\n}\n```\n\nThis program prints `6`.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "P6|norag": {
+   "id": "P6",
+   "set": "program",
+   "condition": "norag",
+   "seconds": 1.93,
+   "prompt_chars": 16067,
+   "answer": "To print a right triangle of stars, you can use a nested loop where the outer loop controls the rows and the inner loop prints the stars on each row. \n\nA nested loop is simply a loop placed inside the body of another loop. The outer loop runs once for each row, and for every row, the inner loop runs a different number of times to print the matching number of stars.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int i, j;\n    for (i = 1; i <= 4; i++) {\n        for (j = 1; j <= i; j++) {\n            printf(\"*\");\n        }\n        printf(\"\\n\");\n    }\n    return 0;\n}\n```\n\nThis program prints:\n```text\n*\n**\n***\n****\n```",
+   "correct": true,
+   "why": "",
+   "output": "*\n**\n***\n****\n"
+  },
+  "C-C2|norag": {
+   "id": "C-C2",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 1.82,
+   "prompt_chars": 16103,
+   "answer": "You use `malloc` when you don't know the array size until the program runs, and when you are finished, you must return that memory using `free` so the computer doesn't run out of memory.\n\nA normal array needs its size decided before you run the program, like `int numbers[10];`. But `malloc` (short for *memory allocation*) lets you ask the computer for a specific number of bytes while the program is running. This is called *dynamic memory*. \n\nWhen you use `malloc`, the computer hands you a pointer to a fresh block of memory. Because the computer doesn't automatically clean up memory you asked for manually, you must call `free` on that pointer when you are done using it.\n\n```c\n#include <stdio.h>\n#include <stdlib.h>\n\nint main() {\n    int *numbers = malloc(5 * sizeof(int));\n    \n    numbers[0] = 42;\n    printf(\"%d\\n\", numbers[0]);\n    \n    free(numbers);\n    return 0;\n}\n```\n\nThis program prints `42`.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "R-S3|rag": {
+   "id": "R-S3",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 1.96,
+   "prompt_chars": 16585,
+   "answer": "To declare a variable called `price` holding the number 9.99, you can use a Variable node set to hold a decimal number.\n\nIn C, numbers with decimal points use a type called `double` or `float`. A Variable node creates a named place in memory to store your value. You set its type to `double`, name it `price`, and give it the value `9.99`.\n\n```c\n#include <stdio.h>\n\nint main() {\n    double price = 9.99;\n    printf(\"The price is %.2f\\n\", price);\n    return 0;\n}\n```\n\nThis program prints:\n`The price is 9.99`",
+   "coverage": 1.0,
+   "covered": [
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "D-C2|rag": {
+   "id": "D-C2",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 2.07,
+   "prompt_chars": 16845,
+   "answer": "That happens because `=` is an **assignment** operator, not a comparison. It puts the number 5 into `x` and then evaluates to 5, which C treats as true.\n\nHere is how it works step by step:\n1. **Assignment (`=`)**: A single `=` takes the value on the right and stores it inside the variable on the left. So `x = 5` changes `x` to 5.\n2. **Expression Value**: In C, every assignment statement also has a value—the value that was just assigned. Since 5 was assigned, the whole expression `(x = 5)` evaluates to the number `5`.\n3. **Truth in C**: In C, there is no separate \"true\" or \"false\" type. Instead, **any non-zero number means true**, and only zero means false. Since 5 is not zero, the `if` statement sees it as true every time!\n\nTo check if `x` equals 5 instead of changing it, you need to use the **comparison** operator, which is two equals signs side by side (`==`).\n\n```c\n#include <stdio.h>\n\nint main() {\n    int x = 3;\n\n    if (x == 5) {\n        printf(\"x is 5\\n\");\n    } else {\n        printf(\"x is not 5\\n\");\n    }\n\n    return 0;\n}\n```\n\nThis program prints `x is not 5`.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "D-S4|norag": {
+   "id": "D-S4",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 1.75,
+   "prompt_chars": 16032,
+   "answer": "Your `scanf` is crashing because it is missing the `&` symbol before your variable name. \n\nIn C, `scanf` needs the memory address of where to store the number you type, not just the variable name. Putting an `&` in front of the variable gives it that address. Without it, `scanf` tries to write your number to a random memory location, which causes a crash called a segmentation fault.\n\nHere is a short, complete program that uses `Scanf` correctly:\n\n```c\n#include <stdio.h>\n\nint main() {\n    int age = 0;\n    printf(\"Enter your age: \");\n    scanf(\"%d\", &age);\n    printf(\"You are %d years old.\\n\", age);\n    return 0;\n}\n```\n\nWhen you run this program, it prints `Enter your age: `, waits for you to type a number, and then prints `You are [your number] years old.` back to the terminal.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "P13|rag": {
+   "id": "P13",
+   "set": "program",
+   "condition": "rag",
+   "seconds": 1.74,
+   "prompt_chars": 16914,
+   "answer": "You can print the even numbers from 10 to 20 by using a loop that counts through those numbers and checks which ones are even. \n\nTo do this, you can use a For node to repeat your code from 10 to 20, and an If node with a Math node inside to test if the number is even.\n\nIn C, we test if a number is even by using the remainder operator `%`. If `i % 2 == 0`, the number divides evenly by 2, meaning it is even.\n\n```c\n#include <stdio.h>\n\nint main() {\n    for (int i = 10; i <= 20; i++) {\n        if (i % 2 == 0) {\n            printf(\"%d\\n\", i);\n        }\n    }\n    return 0;\n}\n```\n\nThis program prints:\n```text\n10\n12\n14\n16\n18\n20\n```",
+   "correct": true,
+   "why": "",
+   "output": "10\n12\n14\n16\n18\n20\n"
+  },
+  "D-S5|norag": {
+   "id": "D-S5",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 2.36,
+   "prompt_chars": 16076,
+   "answer": "You are seeing a strange number because `a[3]` looks beyond the end of your array, reading memory that doesn't belong to it.\n\nIn C, numbering starts at zero. An array of size 3 only has valid spaces at indexes `0`, `1`, and `2`. When you ask for index `3`, you are pointing past the end of the array, which gives you unpredictable leftover data.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int a[3] = {1, 2, 3};\n    printf(\"%d\\n\", a[2]);\n    return 0;\n}\n```\n\nThis program prints `3` because `a[2]` is the last valid item in the array.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "D-C3|norag": {
+   "id": "D-C3",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 1.81,
+   "prompt_chars": 16143,
+   "answer": "That loop tries to read four numbers instead of three, which goes past the end of your array and causes strange behavior.\n\nIn C, arrays start counting at 0. An array declared as `int nums[3]` has room for exactly three numbers, stored at indexes `0`, `1`, and `2`. Your loop condition uses `<=` instead of `<`, so `i` takes the values `0`, `1`, `2`, and `3`. When `i` is `3`, the program tries to write into `nums[3]`, which does not belong to your array and overwrites other memory. \n\nTo fix this, change your loop condition to `i < 3` so it stops at index 2.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int nums[3];\n    for (int i = 0; i < 3; i++) {\n        scanf(\"%d\", &nums[i]);\n    }\n    return 0;\n}\n```\n\nThis program reads three integers into the array `nums` without stepping outside its bounds.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "R-S5|norag": {
+   "id": "R-S5",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 1.97,
+   "prompt_chars": 16059,
+   "answer": "You can make an array of 5 integers by adding an Array node to your canvas and setting its size to 5 with the values 1, 2, 3, 4, and 5. \n\nAn **array** is a single variable that can hold a list of values in order. \n\nTo set this up step by step:\n1. Find the **Array** node in the palette on the left and drag it onto your canvas.\n2. In the node's boxes, give your array a name, set its type to integer (`int`), set the size to `5`, and fill in the values `1, 2, 3, 4, 5`.\n3. Wire the Array node into your program below your **Main** node so SeeC includes it in your code.\n\nHere is what the matching C code looks like and what it prints:\n\n```c\n#include <stdio.h>\n\nint main() {\n    int numbers[5] = {1, 2, 3, 4, 5};\n    printf(\"%d\\n\", numbers[0]);\n    return 0;\n}\n```\n\nThis program prints `1` because `numbers[0]` accesses the very first item in the array.",
+   "coverage": 1.0,
+   "covered": [
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "C-S4|rag": {
+   "id": "C-S4",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 2.82,
+   "prompt_chars": 16563,
+   "answer": "In C, arrays always start at index 0. This means the very first item is at index 0, the second is at index 1, and so on.\n\nWhen you create an array with a size of 3, the available indexes are 0, 1, and 2. Asking for index 3 actually reads or writes memory outside the array, which can cause unpredictable bugs or a crash.\n\nHere is a complete C program using an Array node and a Printf node that shows how to access items by their index:\n\n```c\n#include <stdio.h>\n\nint main() {\n    int marks[3] = {70, 85, 90};\n    printf(\"First mark: %d\\n\", marks[0]);\n    printf(\"Second mark: %d\\n\", marks[1]);\n    return 0;\n}\n```\n\nThis program prints:\n```text\nFirst mark: 70\nSecond mark: 85\n```",
+   "coverage": 1.0,
+   "covered": [
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "S-C4|rag": {
+   "id": "S-C4",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 1.98,
+   "prompt_chars": 16854,
+   "answer": "To build a grade checker in SeeC, you can use a `Main` node connected to an `If` node, an `Else If` node, and an `Else` node to check each score range.\n\nHere is how it works, step by step:\n1. **Define a variable**: Place a `Variable` node to hold the numeric score, such as `score = 85`.\n2. **Check the first condition**: Connect an `If` node below it with the condition `score >= 90`. Inside its `Body`, add a `Printf` node that prints `\"A\"`.\n3. **Check the next condition**: Connect an `Else If` node to the `If` node. Set its condition to `score >= 80`, and put a `Printf` node in its `Body` that prints `\"B\"`.\n4. **Handle everything else**: Connect an `Else` node below the `Else If` node. Put a `Printf` node in its `Body` that prints `\"F\"` for any score below 80.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int score = 85;\n    if (score >= 90) {\n        printf(\"A\\n\");\n    } else if (score >= 80) {\n        printf(\"B\\n\");\n    } else {\n        printf(\"F\\n\");\n    }\n    return 0;\n}\n```\n\nThis program prints:\n```text\nB\n```",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "P4|norag": {
+   "id": "P4",
+   "set": "program",
+   "condition": "norag",
+   "seconds": 2.97,
+   "prompt_chars": 16073,
+   "answer": "Here is a complete C program that finds the largest number in the array `{4, 9, 2, 7}`:\n\n```c\n#include <stdio.h>\n\nint main() {\n    int numbers[] = {4, 9, 2, 7};\n    int max = numbers[0];\n\n    for (int i = 1; i < 4; i++) {\n        if (numbers[i] > max) {\n            max = numbers[i];\n        }\n    }\n\n    printf(\"The largest number is %d\\n\", max);\n    return 0;\n}\n```\n\nThis program prints:\n```text\nThe largest number is 9\n```\n\n### How it works step-by-step:\n\n1. **Creating the array**: An **array** is a special variable that can hold a list of values under one name. We store `{4, 9, 2, 7}` in `numbers`.\n2. **Setting a starting maximum**: We assume the very first item in the array (`numbers[0]`, which is `4`) is the largest, and store it in a variable called `max`.\n3. **Checking every number**: A **for loop** looks at each number in the array one by one, starting from the second item (`i = 1`).\n4. **Comparing**: Inside the loop, an **If** node checks if the current number (`numbers[i]`) is bigger than our current `max`. If it is, we update `max` with this new, larger value. Finally, `Printf` displays the result.",
+   "correct": true,
+   "why": "",
+   "output": "The largest number is 9\n"
+  },
+  "P15|rag": {
+   "id": "P15",
+   "set": "program",
+   "condition": "rag",
+   "seconds": 2.12,
+   "prompt_chars": 16714,
+   "answer": "To print a 3x3 square of stars, you can use a 2D array or two nested loops. A 2D array is like a table with rows and columns, where each cell holds a character like `*`.\n\nHere is how it works using a 2D array:\n1. Create an `Array` node and fill in its Columns box with a size, turning it into a table.\n2. Store `*` characters in each row and column.\n3. Use a `For` loop for the rows and another `For` loop inside its Body for the columns to visit every cell.\n4. Print each character using a `Printf` node, and print a new line after each row.\n\n```c\n#include <stdio.h>\n\nint main() {\n    char square[3][3] = {{'*', '*', '*'}, {'*', '*', '*'}, {'*', '*', '*'}};\n    for (int row = 0; row < 3; row++) {\n        for (int col = 0; col < 3; col++) {\n            printf(\"%c \", square[row][col]);\n        }\n        printf(\"\\n\");\n    }\n    return 0;\n}\n```\n\nThis program prints:\n```text\n* * * \n* * * \n* * * \n```",
+   "correct": true,
+   "why": "",
+   "output": "* * * \n* * * \n* * * \n"
+  },
+  "P7|norag": {
+   "id": "P7",
+   "set": "program",
+   "condition": "norag",
+   "seconds": 2.02,
+   "prompt_chars": 16064,
+   "answer": "To reverse a string in C, you can store the characters in an array and then loop through them from the end to the beginning. \n\nHere is how it works step by step:\n1. Define a character array (which holds text) and store `\"hello\"` inside it.\n2. Find the length of the string so you know where the last character is.\n3. Use a loop to print each character, starting from the last index down to index `0`.\n\nHere is a complete C program that does this:\n\n```c\n#include <stdio.h>\n#include <string.h>\n\nint main() {\n    char text[] = \"hello\";\n    int length = strlen(text);\n\n    for (int i = length - 1; i >= 0; i--) {\n        printf(\"%c\", text[i]);\n    }\n    printf(\"\\n\");\n\n    return 0;\n}\n```\n\nThis program prints:\n```text\nolleh\n### SeeC node steps:\n1. Add **Include** for `string.h`.\n2. Add **Main** and wire **Prev** to the start of the program.\n3. Add a **Variable** node inside the **Main** body to hold `\"hello\"`.\n4. Add a **For** loop node and wire it to the variable.\n5. Inside the **For** loop body, add a **Printf** node to print each character.",
+   "correct": true,
+   "why": "",
+   "output": "olleh\n"
+  },
+  "S-C2|rag": {
+   "id": "S-C2",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 4.06,
+   "prompt_chars": 16561,
+   "answer": "To print the numbers 1 to 5, you can use a **For** loop node with a **Printf** node inside its body. \n\nHere is how to set up your nodes:\n1. Place a **For** node connected below your **Main** node.\n2. Inside the **For** node's fields, set up a counting variable: start at `1`, keep going while less than or equal to `5` (`i <= 5`), and add `1` each time (`i++`).\n3. Connect a **Printf** node to the **Body** handle of the **For** node so it repeats for each number.\n4. In the **Printf** node, type `\"%d\\n\"` in the format box and your loop variable name in the value box.\n\n```c\n#include <stdio.h>\n\nint main() {\n    for (int i = 1; i <= 5; i++) {\n        printf(\"%d\\n\", i);\n    }\n    return 0;\n}\n```\n\nThis program prints the numbers 1 through 5 on separate lines in the terminal.",
+   "coverage": 0.4,
+   "covered": [
+    true,
+    false,
+    false,
+    false,
+    true
+   ],
+   "misconceptions": [],
+   "correct": false
+  },
+  "C-C3|rag": {
+   "id": "C-C3",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 4.56,
+   "prompt_chars": 16935,
+   "answer": "You need a `break` to stop the switch from running the code in the next case. If you leave it out, C keeps running right into the next case, which is called \"falling through.\"\n\nA `switch` checks your variable and jumps straight to the matching case. Once that code finishes, C normally continues downward into whatever case comes next, ignoring the fact that it has a different label. A `break` node acts like a jump command that leaps completely out of the switch block. \n\n```c\n#include <stdio.h>\n\nint main() {\n    int day = 1;\n    switch (day) {\n        case 1:\n            printf(\"One\\n\");\n        case 2:\n            printf(\"Two\\n\");\n            break;\n        default:\n            printf(\"Other\\n\");\n    }\n    return 0;\n}\n```\n\nThis program prints:\n```text\nOne\nTwo\n```\nEven though `day` is `1`, it prints both \"One\" and \"Two\" because there is no `break` after case 1 to stop it from falling through into case 2.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "D-S5|rag": {
+   "id": "D-S5",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 4.87,
+   "prompt_chars": 16962,
+   "answer": "You are seeing a strange number because `a[3]` is outside the array and holds whatever random value happens to be stored in that memory spot. \n\nIn C, counting starts at zero. When you write `int a[3] = {1, 2, 3};`, you create an array with three items, and their positions (called indexes) are `0`, `1`, and `2`. That means `a[0]` is `1`, `a[1]` is `2`, and `a[2]` is `3`. When you ask for `a[3]`, you look past the end of the array into memory that belongs to something else. Reading this is called an out-of-bounds error, and C does not stop you from doing it, which is why you get garbage data instead of an error message.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int a[3] = {1, 2, 3};\n    printf(\"%d\\n\", a[2]);\n    return 0;\n}\n```\n\nThis program prints `3` because `a[2]` is the last valid item in the array.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "P2|rag": {
+   "id": "P2",
+   "set": "program",
+   "condition": "rag",
+   "seconds": 6.02,
+   "prompt_chars": 16421,
+   "answer": "To add two numbers and print the result, you can use a `Variable` node to store the sum and a `Printf` node to show it on the screen.\n\nHere is how it works:\n1. First, create a variable for the first number (12) and another for the second number (30).\n2. Use a `Math` node to add them together.\n3. Finally, use a `Printf` node to display the result using the format specifier `%d` for integers.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int a = 12;\n    int b = 30;\n    int sum = a + b;\n    printf(\"Sum: %d\\n\", sum);\n    return 0;\n}\n```\n\nThis program prints:\n```text\nSum: 42\n```",
+   "correct": true,
+   "why": "",
+   "output": "Sum: 42\n"
+  },
+  "C-C4|rag": {
+   "id": "C-C4",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 1.76,
+   "prompt_chars": 16602,
+   "answer": "You should put code in your own function when you want to repeat the same steps with different values, or to keep your `main` function short and easy to read. Parameters are the input values you send into the function, and return values are the results the function sends back to you.\n\nStep by step, a function is a mini-program you build using a **Define Func** node. \n1. **Define Func** lets you write a reusable block of code and give it a name.\n2. **Parameters** are variables listed inside the function's parentheses that hold the input values given to it when it runs.\n3. **Return values** are sent back using a **Return** node, handing a final answer back to wherever the function was called.\n\nHere is a complete C program that shows a function in action:\n\n```c\n#include <stdio.h>\n\nint multiply(int a, int b) {\n    return a * b;\n}\n\nint main() {\n    int result = multiply(4, 5);\n    printf(\"%d\\n\", result);\n    return 0;\n}\n```\n\nThis program prints `20`.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "D-S3|norag": {
+   "id": "D-S3",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 2.27,
+   "prompt_chars": 16094,
+   "answer": "Your program prints 12 together because the `Printf` node is missing a newline character (`\\n`) to tell it to move to a new line.\n\nTo print them on separate lines, you need to add `\\n` inside your first text box so the computer knows when to press \"Enter.\" \n\nHere is how a program prints two numbers on separate lines:\n\n```c\n#include <stdio.h>\n\nint main() {\n    printf(\"1\\n\");\n    printf(\"2\\n\");\n    return 0;\n}\n```\n\nThis program prints:\n```text\n1\n2\n```\n\nStep by step:\n1. **The `Printf` node:** This node tells the computer to show text on the screen.\n2. **The newline character (`\\n`):** The backslash `\\` followed by `n` is a special code in C that stands for a new line. Without it, any `Printf` nodes that follow will just keep adding text right next to the previous one.",
+   "coverage": 1.0,
+   "covered": [
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "P6|rag": {
+   "id": "P6",
+   "set": "program",
+   "condition": "rag",
+   "seconds": 8.92,
+   "prompt_chars": 16490,
+   "answer": "A right triangle of stars with 4 rows can be printed using two nested loops: an outer loop for each row and an inner loop to print the stars on that row.\n\nTo do this, the outer loop counts the rows from 1 to 4. Inside it, the inner loop prints a number of stars equal to the current row number, and then a Printf node prints a newline character (`\\n`) so the next row starts on a new line.\n\n```c\n#include <stdio.h>\n\nint main() {\n    for (int row = 1; row <= 4; row++) {\n        for (int star = 1; star <= row; star++) {\n            printf(\"*\");\n        }\n        printf(\"\\n\");\n    }\n    return 0;\n}\n```\n\nThis program prints:\n```text\n*\n**\n***\n****\n```",
+   "correct": true,
+   "why": "",
+   "output": "*\n**\n***\n****\n"
+  },
+  "D-C2|norag": {
+   "id": "D-C2",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 8.78,
+   "prompt_chars": 16047,
+   "answer": "That happens because a single `=` sign assigns a value instead of checking for equality. In C, an assignment expression evaluates to the value that was assigned.\n\nHere is how it works step by step:\n\n1. **Assignment vs. Equality:** In C, `=` is the assignment operator (it puts a value into a variable), while `==` is the equality operator (it checks if two values are the same).\n2. **Evaluating the Expression:** When you write `(x = 5)`, the program first changes the value of `x` to `5`. Then, the entire expression evaluates to that new value, which is `5`.\n3. **True and False in C:** C does not have a dedicated boolean type. Instead, **any non-zero number is treated as true**, and only zero is treated as false. \n4. **The Result:** Since the expression evaluates to `5` (a non-zero number), the `If` condition always sees `true`, no matter what `x` was before. To check if `x` equals `5`, you need to use `==`.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int x = 3;\n    \n    if (x == 5) {\n        printf(\"x is 5\\n\");\n    } else {\n        printf(\"x is not 5\\n\");\n    }\n    \n    return 0;\n}\n```\n\nThis program prints:\n`x is not 5`",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "S-C3|norag": {
+   "id": "S-C3",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 3.98,
+   "prompt_chars": 16068,
+   "answer": "To change the second element of your array `scores` to 99, you can use an **Assign** node connected to your program.\n\nIn C, arrays start counting at zero, so the first element is `scores[0]` and the second element is `scores[1]`. \n\n1. Add an **Assign** node from the palette and wire it into your program where you want the change to happen.\n2. In the **Variable** box of the Assign node, type `scores[1]`.\n3. In the **Value** box, type `99`.\n\nHere is a short C program that shows how this looks:\n\n```c\n#include <stdio.h>\n\nint main() {\n    int scores[5] = {10, 20, 30, 40, 50};\n    scores[1] = 99;\n    printf(\"%d\\n\", scores[1]);\n    return 0;\n}\n```\n\nThis program prints:\n```text\n99\n```",
+   "coverage": 0.6666666666666666,
+   "covered": [
+    false,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": false
+  },
+  "S-S4|rag": {
+   "id": "S-S4",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 6.55,
+   "prompt_chars": 16467,
+   "answer": "You can add a note to your program using a Comment node, which the computer completely ignores when it runs your code.\n\nTo use it, drag a Comment node from the palette onto your canvas and type your note into its box. Then wire it into your program just like any other node, placing it where you want the note to appear.\n\n```c\n#include <stdio.h>\n\nint main() {\n    // Price in taka\n    int price = 50;\n    printf(\"%d\\n\", price);\n    return 0;\n}\n```\n\nThis program prints `50`.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "C-C4|norag": {
+   "id": "C-C4",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 4.75,
+   "prompt_chars": 16088,
+   "answer": "You should write your own function when you find yourself repeating the same steps, or to keep your program organized by breaking a big task into smaller pieces. Parameters are inputs you send into a function, and return values are the results the function sends back.\n\nHere is how it works:\n1. **Making your own function:** When a program gets long, it helps to group related steps together. In SeeC, you use a **Define Func** node to create a function and give it a name.\n2. **Parameters:** These are variables listed inside the function's parentheses. They act like empty boxes waiting for data. When you call the function, you give it actual values to use.\n3. **Return values:** When a function finishes its work, it can hand a result back to the part of the program that called it using a **Return** node.\n\nHere is a complete C program that uses a function to add two numbers together:\n\n```c\n#include <stdio.h>\n\nint addNumbers(int a, int b) {\n    return a + b;\n}\n\nint main() {\n    int result = addNumbers(5, 3);\n    printf(\"The sum is %d\\n\", result);\n    return 0;\n}\n```\n\nThis program prints:\n```text\nThe sum is 8\n```",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "P15|norag": {
+   "id": "P15",
+   "set": "program",
+   "condition": "norag",
+   "seconds": 3.52,
+   "prompt_chars": 16073,
+   "answer": "To print a 3-by-3 square of stars, you can use two loops: an outer loop for the rows and an inner loop for the columns, printing a star on each step.\n\nA loop is a programming block that repeats actions. By putting a **For** loop inside the **Body** of another **For** loop, the inner loop runs completely for every single step of the outer loop. This creates a grid pattern, perfect for rows and columns.\n\n```c\n#include <stdio.h>\n\nint main() {\n    for (int i = 0; i < 3; i++) {\n        for (int j = 0; j < 3; j++) {\n            printf(\"*\");\n        }\n        printf(\"\\n\");\n    }\n    return 0;\n}\n```\n\nThis program prints:\n```text\n***\n***\n***\n```",
+   "correct": true,
+   "why": "",
+   "output": "***\n***\n***\n"
+  },
+  "P5|norag": {
+   "id": "P5",
+   "set": "program",
+   "condition": "norag",
+   "seconds": 5.08,
+   "prompt_chars": 16098,
+   "answer": "To write a function that returns the cube of a number, you need a Define Func node to create the function, a Return node inside it, and a Call Func node in your Main program to use it.\n\nA **function** is a reusable block of code that performs a specific task. When you want the function to give a value back to where it was called, you use a **return type** like `int` and a Return node.\n\n```c\n#include <stdio.h>\n\nint cube(int num) {\n    return num * num * num;\n}\n\nint main() {\n    int result = cube(3);\n    printf(\"The cube of 3 is %d\\n\", result);\n    return 0;\n}\n```\n\nThis program prints:\n`The cube of 3 is 27`\n\nStep by step:\n1. The Define Func node is set up to return an integer (`int`) and takes an integer parameter named `num`.\n2. Inside its body, a Return node multiplies `num` by itself three times and sends that final answer back.\n3. In your Main program, a Call Func node calls the `cube` function with the number `3`.\n4. Finally, a Printf node displays the result on your screen!",
+   "correct": true,
+   "why": "",
+   "output": "The cube of 3 is 27\n"
+  },
+  "C-C1|rag": {
+   "id": "C-C1",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 4.82,
+   "prompt_chars": 16578,
+   "answer": "The main difference is that a `while` loop checks its condition before running the code inside, while a `do-while` loop runs the code at least once before checking the condition.\n\nHere is how they work:\n1. A **While** node checks its condition first. If it is false right away, the code inside never runs.\n2. A **Do-While** node runs its Body first and checks the condition afterwards, so the Body always runs at least one time.\n3. You choose a `do-while` loop for things like menus or asking a user a question, where you need one round of interaction before there is anything to check. Otherwise, you use a standard `while` loop.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int n = 10;\n    do {\n        printf(\"n is %d\\n\", n);\n        n += 1;\n    } while (n < 5);\n    return 0;\n}\n```\nThis program prints `n is 10` once, even though `10 < 5` is false, because the `do-while` loop always runs its body before checking the condition.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "C-S1|rag": {
+   "id": "C-S1",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 1.65,
+   "prompt_chars": 16552,
+   "answer": "A variable is a named place in memory that stores a single value, such as a whole number or a price, while your program runs. \n\nThink of it like a labeled box where you can keep one item at a time. To create one in SeeC, you use a Variable node and set its type, name, and value. The program can look inside the box whenever it needs that value, or you can change what is stored inside later.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int count = 3;\n    double price = 9.5;\n    printf(\"%d items, %.2f each\\n\", count, price);\n    return 0;\n}\n```\nThis program prints: `3 items, 9.50 each`.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "R-S2|norag": {
+   "id": "R-S2",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 5.32,
+   "prompt_chars": 16059,
+   "answer": "This code prints **8** on the screen.\n\nHere is how it works step by step:\n1. **`int x = 5;`** creates a **Variable** named `x` and stores the number `5` inside it.\n2. **`x = x + 3;`** takes the current value of `x` (which is `5`), adds `3` to it, and saves the new result (`8`) back into `x`.\n3. **`printf(\"%d\", x);`** prints the value of `x` (which is now `8`) to the terminal. `%d` is a placeholder that tells C to print a whole number.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int x = 5;\n    x = x + 3;\n    printf(\"%d\", x);\n    return 0;\n}\n```\nThis program prints `8`.",
+   "coverage": 1.0,
+   "covered": [
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "S-C4|norag": {
+   "id": "S-C4",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 1.93,
+   "prompt_chars": 16106,
+   "answer": "To build a grade checker in SeeC, you can use an **If** node connected to your **Main** node to test if the score is 90 or above, and an **Else** node for the rest.\n\nAn **Else** node is a SeeC node that runs alternative code when the condition in the matching **If** node is not met. By placing another **If** node inside the **Else** node's body, you can check for the next grade threshold, creating a chain of choices.\n\nHere is how a complete grade checker program looks in C:\n\n```c\n#include <stdio.h>\n\nint main() {\n    int score = 85;\n    if (score >= 90) {\n        printf(\"A\\n\");\n    } else {\n        if (score >= 80) {\n            printf(\"B\\n\");\n        } else {\n            printf(\"F\\n\");\n        }\n    }\n    return 0;\n}\n```\n\nThis program prints **B** because 85 is not 90 or above, but it is 80 or above.",
+   "coverage": 0.8,
+   "covered": [
+    true,
+    false,
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": false
+  },
+  "S-S5|norag": {
+   "id": "S-S5",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 5.07,
+   "prompt_chars": 16068,
+   "answer": "The **Define** node is used in SeeC to create a fixed value, such as a name for a constant number, that never changes while the program runs. \n\nTo use it, you drag the Define node onto the canvas and fill in its boxes with the name and value. In C, this writes a preprocessor directive using `#define`, which replaces that name with your fixed value everywhere in the program before it compiles.\n\nHere is a short C program that uses a defined constant:\n\n```c\n#include <stdio.h>\n\n#define MAX 10\n\nint main() {\n    printf(\"The maximum is %d\\n\", MAX);\n    return 0;\n}\n```\n\nThis program prints:\n```text\nThe maximum is 10\n```",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "R-S4|rag": {
+   "id": "R-S4",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 4.52,
+   "prompt_chars": 16490,
+   "answer": "The loop runs its body 4 times.\n\nHere is how it works, step by step:\n- **`int i = 0`** sets the starting number to `0` before the loop begins.\n- **`i < 4`** is the check checked before every round. If it is true, another round runs.\n- **`i++`** adds `1` to `i` at the end of each round.\n\nLet's trace the value of `i`:\n1. First round: `i` is `0`. `0 < 4` is true, so it runs. Then `i` becomes `1`.\n2. Second round: `i` is `1`. `1 < 4` is true, so it runs. Then `i` becomes `2`.\n3. Third round: `i` is `2`. `2 < 4` is true, so it runs. Then `i` becomes `3`.\n4. Fourth round: `i` is `3`. `3 < 4` is true, so it runs. Then `i` becomes `4`.\n5. Next check: `i` is `4`. `4 < 4` is false, so the loop stops.\n\nBecause we started at `0` and stopped right before reaching `4`, the loop ran for `0`, `1`, `2`, and `3`—exactly 4 times.\n\n```c\n#include <stdio.h>\n\nint main() {\n    for (int i = 0; i < 4; i++) {\n        printf(\"Round %d\\n\", i);\n    }\n    return 0;\n}\n```\nThis program prints:\n```text\nRound 0\nRound 1\nRound 2\nRound 3\n```",
+   "coverage": 1.0,
+   "covered": [
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "S-S3|norag": {
+   "id": "S-S3",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 4.47,
+   "prompt_chars": 16045,
+   "answer": "Every SeeC program starts from a Main node. \n\nIn C, a program always begins running at a special function called `main`. In SeeC, this is represented by the Main node, which acts as the starting point for all your connected code. \n\n```c\n#include <stdio.h>\n\nint main() {\n    printf(\"Hello, world!\\n\");\n    return 0;\n}\n```\n\nThis program prints `Hello, world!` to the terminal.",
+   "coverage": 1.0,
+   "covered": [
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "D-C4|rag": {
+   "id": "D-C4",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 5.12,
+   "prompt_chars": 16495,
+   "answer": "In C, dividing two whole numbers always gives a whole number, dropping any remainder, so `7 / 2` evaluates to `3`. To get `3.5`, you need to use decimal numbers, also known as floats, instead of whole numbers.\n\nHere is how it works step by step:\n\n1. **Integer division:** When you divide two whole numbers (integers) in C, the result is always truncated to an integer. The `.5` is simply thrown away.\n2. **Using decimals (floats):** If at least one of the numbers has a decimal point, C performs floating-point division instead.\n3. **Updating the format placeholder:** When printing a decimal number, you must use `%f` instead of `%d` inside your Printf node.\n\nHere is a complete C program that correctly prints `3.5`:\n\n```c\n#include <stdio.h>\n\nint main() {\n    float result = 7.0 / 2.0;\n    printf(\"%f\\n\", result);\n    return 0;\n}\n```\n\nThis program prints `3.500000` because `%f` shows six decimal places by default.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "D-S1|norag": {
+   "id": "D-S1",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 4.77,
+   "prompt_chars": 16065,
+   "answer": "That error means you forgot to put a semicolon (`;`) at the end of the line right before your `return` statement. \n\nIn C, every statement must end with a semicolon so the computer knows where one instruction stops and the next one begins. If you leave it out, the compiler gets confused when it sees the `return` word and complains that it expected a semicolon first.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int x = 5\n    return 0;\n}\n```\n\nThis program prints:\n`error: expected ';' before 'return'`\n\nTo fix it, just look at the line above `return` in your code and add the missing `;`.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "P14|norag": {
+   "id": "P14",
+   "set": "program",
+   "condition": "norag",
+   "seconds": 6.73,
+   "prompt_chars": 16048,
+   "answer": "The factorial of a number is the product of all positive integers less than or equal to that number. For 7, it is 7 multiplied by 6, 5, 4, 3, 2, and 1, which equals 5040.\n\nTo calculate this in C, we can use a loop or write it directly. Here is a simple program using a `For` loop to multiply the numbers together step by step. A **variable** is a container that stores a value in memory, and we use one here to keep a running total of our multiplication.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int factorial = 1;\n    \n    for (int i = 1; i <= 7; i++) {\n        factorial = factorial * i;\n    }\n    \n    printf(\"Factorial of 7 is %d\\n\", factorial);\n    return 0;\n}\n```\n\nThis program prints:\n```text\nFactorial of 7 is 5040\n```",
+   "correct": true,
+   "why": "",
+   "output": "Factorial of 7 is 5040\n"
+  },
+  "C-S2|norag": {
+   "id": "C-S2",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 7.74,
+   "prompt_chars": 16031,
+   "answer": "Inside `printf`, `%d` is a placeholder that tells the computer where to print a whole number. \n\nWhen your program runs, SeeC looks at the `%d` and replaces it with the value of the variable you give it at the end of the `printf` node. The letter `d` stands for \"decimal\", meaning a whole number.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int age = 20;\n    printf(\"I am %d years old.\\n\", age);\n    return 0;\n}\n```\n\nThis program prints:\n`I am 20 years old.`",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "S-C1|rag": {
+   "id": "S-C1",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 3.05,
+   "prompt_chars": 16603,
+   "answer": "To make a `Printf` node run only when a condition is true, you need to use an `If` node. Connect the nodes so that the `If` node wraps around the print action.\n\nHere is how the handles work:\n1. Place an `If` node in your program where you want to check the condition.\n2. Drag a wire from the **Body** handle (on the right side) of the `If` node to the **Prev** handle of your `Printf` node. \n3. The **Body** handle tells the program to run that connected node only when the `If` condition is met. Any node that must always run afterwards should be connected to the **Next** handle of the `If` node instead.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int age = 20;\n    if (age >= 18) {\n        printf(\"You can vote\\n\");\n    }\n    return 0;\n}\n```\n\nThis program prints `You can vote` because `age` is 20, which is greater than or equal to 18.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "P12|norag": {
+   "id": "P12",
+   "set": "program",
+   "condition": "norag",
+   "seconds": 1.77,
+   "prompt_chars": 16065,
+   "answer": "You can add the numbers from 1 to 50 in a C program by using a loop that adds each number to a running total.\n\nA loop is a programming block that repeats actions. We use a **variable** (a named box in memory to store a value) to keep track of our counting, and another variable to hold the sum. In SeeC, you can build this with a Main node, a Variable node for the sum and counter, a For node to repeat the addition, and a Printf node to show the final result.\n\nHere is a complete C program that does this:\n\n```c\n#include <stdio.h>\n\nint main() {\n    int sum = 0;\n    \n    for (int i = 1; i <= 50; i++) {\n        sum = sum + i;\n    }\n    \n    Printf(\"The sum is %d\\n\", sum);\n    \n    return 0;\n}\n```\n\nThis program prints:\n```text\nThe sum is 1275\n```",
+   "correct": false,
+   "why": "stopped at: compile",
+   "output": ""
+  },
+  "C-S3|rag": {
+   "id": "C-S3",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 2.67,
+   "prompt_chars": 16659,
+   "answer": "The three parts of a for loop are the initialization, the condition, and the increment. \n\nHere is how they work together:\n1. **Initialization:** This runs just once at the very start of the loop, usually to create and set a starting value for a counter variable (like `int i = 0`).\n2. **Condition:** This is checked before every single repetition. If it is true, the loop body runs. If it is false, the loop stops.\n3. **Increment:** This runs after every repetition, usually to update your counter (like `i++` to add 1 to `i`).\n\n```c\n#include <stdio.h>\n\nint main() {\n    for (int i = 0; i < 3; i++) {\n        printf(\"%d\\n\", i);\n    }\n    return 0;\n}\n```\n\nThis program prints:\n```text\n0\n1\n2\n```",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "C-S4|norag": {
+   "id": "C-S4",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 1.91,
+   "prompt_chars": 16038,
+   "answer": "In C, arrays always start at index `0`. This is called zero-based indexing.\n\nHere is how it works:\n- When you create an array of size `N`, the valid positions you can access go from `0` to `N - 1`. \n- For example, an Array of size `3` has elements at index `0`, index `1`, and index `2`. \n- Trying to use index `3` would be a mistake because it is outside the array's memory, which can cause a crash.\n\nHere is a simple C program using an Array and Array Access node:\n\n```c\n#include <stdio.h>\n\nint main() {\n    int numbers[3] = {10, 20, 30};\n    printf(\"%d\\n\", numbers[0]);\n    return 0;\n}\n```\n\nThis program prints `10` because it accesses the very first element at index `0`.",
+   "coverage": 1.0,
+   "covered": [
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "C-S5|rag": {
+   "id": "C-S5",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 4.58,
+   "prompt_chars": 16421,
+   "answer": "You can write a comment in C by starting it with two forward slashes (`//`) for a single-line comment, or by wrapping it in `/*` and `*/` for a multi-line comment.\n\nThe computer completely ignores comments when it runs your program. They are just notes written for humans to read, helping others (or yourself later) understand what the code does.\n\n```c\n#include <stdio.h>\n\nint main() {\n    // Print a greeting message\n    printf(\"Hello, World!\\n\");\n    return 0;\n}\n```\n\nThis program prints:\n```text\nHello, World!\n```",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "R-S4|norag": {
+   "id": "R-S4",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 4.3,
+   "prompt_chars": 16060,
+   "answer": "A `for` loop with `int i = 0; i < 4; i++` runs its body **4 times**.\n\nHere is how it works, step by step:\n\n1. **Initialization (`int i = 0`)**: The loop creates a counting variable named `i` and sets it to `0`. This runs only once before the loop starts.\n2. **Condition (`i < 4`)**: Before each run, SeeC checks if `i` is less than `4`. If it is true, the loop body runs. If it is false, the loop stops.\n3. **Increment (`i++`)**: After every single time the body finishes running, `i` increases by `1`.\n\nSo the loop runs when `i` is `0`, `1`, `2`, and `3`. Once `i` reaches `4`, the condition `4 < 4` becomes false, and the loop stops. That gives us 4 runs in total!\n\nHere is a short C program you can build on your canvas using a **For** node and a **Printf** node to see it in action:\n\n```c\n#include <stdio.h>\n\nint main() {\n    for (int i = 0; i < 4; i++) {\n        printf(\"Hello!\\n\");\n    }\n    return 0;\n}\n```\n\nThis program prints:\n```text\nHello!\nHello!\nHello!\nHello!\n```",
+   "coverage": 1.0,
+   "covered": [
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "C-S1|norag": {
+   "id": "C-S1",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 5.9,
+   "prompt_chars": 16023,
+   "answer": "A variable in C is a named container in the computer's memory used to store data while your program runs. Think of it like a labeled box where you can keep a number or a letter, and look at or change what is inside it later.\n\nTo use a variable, you first create it by telling C its type (like `int` for whole numbers) and its name. You can then change its value using an Assign node, or print it out using a Printf node.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int score = 10;\n    printf(\"Score: %d\\n\", score);\n    return 0;\n}\n```\n\nThis program prints:\n`Score: 10`",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "R-C5|norag": {
+   "id": "R-C5",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 7.93,
+   "prompt_chars": 16083,
+   "answer": "To create a `struct Point` and print its `x` value, you will need a `Struct` node to define the blueprint, a `Variable` node to create the point, and a `Printf` node to show the result on the screen.\n\nA *struct* in C is a custom data type that lets you group several related variables together under one name, like `x` and `y` for a point.\n\nHere is a complete C program that does this and prints `3`:\n\n```c\n#include <stdio.h>\n\nstruct Point {\n    int x;\n    int y;\n};\n\nint main() {\n    struct Point p = {3, 4};\n    printf(\"%d\\n\", p.x);\n    return 0;\n}\n```\n\nThis program prints:\n```text\n3\n```\n\nTo build this in SeeC, place a `Struct` node on the canvas (remember that `Struct` and `Define Func` nodes stand on their own and do not need to be connected below `Main`). Then, connect a `Variable` node and a `Printf` node below `Main` to create the point and print its `x` member!",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "S-S1|rag": {
+   "id": "S-S1",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 2.46,
+   "prompt_chars": 16480,
+   "answer": "You use the **Printf** node to print text and values on the screen in SeeC. \n\nTo make it work, add a **Printf** node from the palette and connect it below your **Main** node using the Next handles. Inside the **Printf** node, type the text you want to show between quotation marks.\n\nHere is a complete C program using a **Printf** node that prints a simple message:\n\n```c\n#include <stdio.h>\n\nint main() {\n    printf(\"Hello, SeeC!\\n\");\n    return 0;\n}\n```\n\nWhen you run this program, it prints `Hello, SeeC!` in the terminal.",
+   "coverage": 0.5,
+   "covered": [
+    true,
+    false
+   ],
+   "misconceptions": [],
+   "correct": false
+  },
+  "P10|rag": {
+   "id": "P10",
+   "set": "program",
+   "condition": "rag",
+   "seconds": 3.6,
+   "prompt_chars": 16739,
+   "answer": "A prime number is a number greater than 1 that can only be divided evenly by 1 and itself. To check if 29 is prime, we can test if any number from 2 up to its square root can divide it without a remainder.\n\nHere is how it works step by step:\n1. We start by storing the number 29 in a variable and assume it is prime by setting `isPrime = 1`.\n2. We check if the number is less than 2 using an **If** node, because 0 and 1 are not prime.\n3. We use a **For** loop to test divisors starting from 2. If we find any number that divides 29 evenly (using the modulo operator `%`), we change `isPrime` to 0 and **Break** out of the loop early.\n4. Finally, we check the value of `isPrime` and use **Printf** to show whether the number is prime.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int n = 29;\n    int isPrime = 1;\n    if (n < 2) {\n        isPrime = 0;\n    }\n    for (int i = 2; i * i <= n; i++) {\n        if (n % i == 0) {\n            isPrime = 0;\n            break;\n        }\n    }\n    if (isPrime == 1) {\n        printf(\"%d is prime\\n\", n);\n    } else {\n        printf(\"%d is not prime\\n\", n);\n    }\n    return 0;\n}\n```\n\nThis program prints:\n```text\n29 is prime\n```",
+   "correct": true,
+   "why": "",
+   "output": "29 is prime\n"
+  },
+  "P2|norag": {
+   "id": "P2",
+   "set": "program",
+   "condition": "norag",
+   "seconds": 5.4,
+   "prompt_chars": 16056,
+   "answer": "Here is how you can add two numbers and print the result using SeeC!\n\nTo add numbers and show the answer, you need a Main node connected to a Printf node, with a Math node inside the Printf node to calculate the sum. \n\nA **Math node** performs arithmetic operations like addition, subtraction, multiplication, or division in C. You put the two numbers and the plus sign into its boxes, and it calculates the total for you.\n\n```c\n#include <stdio.h>\n\nint main() {\n    printf(\"%d\\n\", 12 + 30);\n    return 0;\n}\n```\n\nThis program prints:\n```text\n42\n```",
+   "correct": true,
+   "why": "",
+   "output": "42\n"
+  },
+  "P8|norag": {
+   "id": "P8",
+   "set": "program",
+   "condition": "norag",
+   "seconds": 2.46,
+   "prompt_chars": 16078,
+   "answer": "To count vowels in a word, you can store the letters in an array and check each one in a loop.\n\nHere is how it works step by step:\n1. **Define an array:** Store the word \"programming\" in an array of characters.\n2. **Set up a counter:** Create an integer variable starting at zero to keep track of how many vowels you find.\n3. **Loop through the array:** Use a loop to visit every character in the word one by one.\n4. **Check for vowels:** Use an `if` statement to see if the character is 'a', 'e', 'i', 'o', or 'u'. If it is, add 1 to your counter.\n5. **Print the result:** Use a `Printf` node to show the final count.\n\nHere is a complete C program that does this:\n\n```c\n#include <stdio.h>\n\nint main() {\n    char word[] = \"programming\";\n    int count = 0;\n    \n    for (int i = 0; word[i] != '\\0'; i++) {\n        if (word[i] == 'a' || word[i] == 'e' || word[i] == 'i' || word[i] == 'o' || word[i] == 'u') {\n            count++;\n        }\n    }\n    \n    printf(\"Vowel count: %d\\n\", count);\n    return 0;\n}\n```\n\nThis program prints:\n```text\nVowel count: 3\n```",
+   "correct": true,
+   "why": "",
+   "output": "Vowel count: 3\n"
+  },
+  "D-C1|rag": {
+   "id": "D-C1",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 2.07,
+   "prompt_chars": 16969,
+   "answer": "Your loop never stops because the variable `i` always stays 0, so the condition `i < 5` is always true.\n\nHere is how it works:\n1. C checks the condition `i < 5` before each pass. If it is true, it runs the code inside the loop's body.\n2. Inside your loop, you print `i`, but you never change its value. Because `i` remains 0, C checks the condition again, finds it still true, and runs the loop forever.\n3. To fix this, you need to update `i` inside the loop (for example, by adding 1 to it each time) so that it eventually reaches 5 and the condition becomes false.\n\nHere is a complete program that fixes the issue:\n\n```c\n#include <stdio.h>\n\nint main() {\n    int i = 0;\n    while (i < 5) {\n        printf(\"%d\\n\", i);\n        i++;\n    }\n    return 0;\n}\n```\n\nThis program prints:\n```text\n0\n1\n2\n3\n4\n```\n\nTo build this in SeeC, add a `While` node, place a `Printf` node and a `Math` or `Assign` node (like `i++`) inside its Body handle to increase `i` on every pass.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "R-C4|rag": {
+   "id": "R-C4",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 2.02,
+   "prompt_chars": 16884,
+   "answer": "To write and call your own function in SeeC, you use a **Define Func** node to create it and a **Call Func** node inside your **Main** node to use it. \n\nHere is how it works step by step:\n1. **Define the function:** Place a **Define Func** node on the canvas. Set its name to `max`, its return type to `int`, and add two integer parameters (like `int a` and `int b`). Inside this node's body, you can use a **Return** node with a **Math** or **If** comparison to send back the larger value.\n2. **Call the function:** Inside your **Main** node, add a **Call Func** node and set it to call `max(3, 7)` to get the result.\n\n```c\n#include <stdio.h>\n\nint max(int a, int b) {\n    if (a > b) {\n        return a;\n    } else {\n        return b;\n    }\n}\n\nint main() {\n    int result = max(3, 7);\n    printf(\"%d\", result);\n    return 0;\n}\n```\n\nThis program prints `7` because 7 is larger than 3.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "C-S3|norag": {
+   "id": "C-S3",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 2.14,
+   "prompt_chars": 16038,
+   "answer": "The three parts of a `for` loop in C are the **initialization**, the **condition**, and the **increment** (or update). They control where the loop starts, when it should keep going, and how it moves forward each time.\n\nHere is how each part works step by step:\n1. **Initialization:** This runs just once before the loop starts. It usually creates a counting variable (like `int i = 0`) to keep track of the loop.\n2. **Condition:** This is checked before every loop. If it is true, the body runs. If it is false, the loop stops.\n3. **Increment:** This runs at the end of each loop trip. It usually updates the counter (like `i++`) so it gets closer to ending the loop.\n\n```c\n#include <stdio.h>\n\nint main() {\n    for (int i = 0; i < 3; i++) {\n        printf(\"%d\\n\", i);\n    }\n    return 0;\n}\n```\n\nThis program prints:\n```text\n0\n1\n2\n```",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "P1|norag": {
+   "id": "P1",
+   "set": "program",
+   "condition": "norag",
+   "seconds": 4.96,
+   "prompt_chars": 16062,
+   "answer": "To print the numbers 1 to 5, you can use a loop or simply use a series of Printf nodes connected below your Main node. \n\nIn C, a loop like a `For` node is the easiest way to repeat an action. A loop needs a starting point, a condition to keep going, and a way to change the counter each time so it eventually stops.\n\n```c\n#include <stdio.h>\n\nint main() {\n    for (int i = 1; i <= 5; i++) {\n        printf(\"%d\\n\", i);\n    }\n    return 0;\n}\n```\n\nThis program prints:\n```text\n1\n2\n3\n4\n5\n```",
+   "correct": true,
+   "why": "",
+   "output": "1\n2\n3\n4\n5\n"
+  },
+  "P5|rag": {
+   "id": "P5",
+   "set": "program",
+   "condition": "rag",
+   "seconds": 2.9,
+   "prompt_chars": 16946,
+   "answer": "A function in C is a mini-program that can take an input, do some work, and send a result back. To cube a number, we can write a function that multiplies the number by itself three times and uses a `Return` node to give the answer back.\n\nHere is how it works step by step:\n1. **Define Func**: Creates a custom function. We give it a name (like `cube`) and tell it to accept an `int` parameter.\n2. **Return**: Sends the calculated result back to the place where the function was called.\n3. **Call Func**: Calls our `cube` function from inside `Main` and passes the number `3` to it.\n4. **Printf**: Prints the final result to the screen.\n\n```c\n#include <stdio.h>\n\nint cube(int num) {\n    return num * num * num;\n}\n\nint main() {\n    int result = cube(3);\n    printf(\"The cube of 3 is %d\\n\", result);\n    return 0;\n}\n```\n\nThis program prints:\n```text\nThe cube of 3 is 27\n```",
+   "correct": true,
+   "why": "",
+   "output": "The cube of 3 is 27\n"
+  },
+  "R-S5|rag": {
+   "id": "R-S5",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 4.31,
+   "prompt_chars": 16541,
+   "answer": "You can make and fill an array by declaring it with a size of 5 and using an array initializer list with curly braces.\n\nAn **array** is a collection of variables of the same type stored together in memory. To create one and give it values right away, you place the values inside curly braces `{}` separated by commas.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int nums[5] = {1, 2, 3, 4, 5};\n    printf(\"%d\", nums[0]);\n    return 0;\n}\n```\n\nThis program prints `1` because `nums[0]` accesses the very first item in the array, since counting in C always starts at `0`.",
+   "coverage": 1.0,
+   "covered": [
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "C-C1|norag": {
+   "id": "C-C1",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 3.08,
+   "prompt_chars": 16097,
+   "answer": "A `while` loop checks its condition before running the code inside, whereas a `do-while` loop runs the code at least once before checking the condition at the end. \n\nHere is how they work step by step:\n1. A **while** loop looks at its condition first. If the condition is false right away, the code inside never runs at all.\n2. A **do-while** loop runs the code block first, and then checks the condition at the bottom. If the condition is true, it loops back and runs again. If it is false, the loop stops.\n3. You would choose a **do-while** loop when you always want your code to run at least once, such as when you are asking a user for input and need to repeat the question until they give a valid answer.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int number;\n    do {\n        printf(\"Enter a positive number: \");\n        scanf(\"%d\", &number);\n    } while (number <= 0);\n    \n    printf(\"Thank you!\\n\");\n    return 0;\n}\n```\n\nThis program prints the prompt and asks for input at least once before checking if the number is positive.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "C-C5|rag": {
+   "id": "C-C5",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 4.71,
+   "prompt_chars": 16492,
+   "answer": "The main difference is that `#define` creates a fixed text replacement before your program runs, while a variable creates a box in computer memory that can change.\n\nHere is how they work:\n1. **`#define`**: This is a preprocessor instruction. Before your program compiles, SeeC replaces every name like `PI` with `3.14` everywhere in your code. It does not use any memory while the program runs.\n2. **Variable**: A `double pi = 3.14` creates a named storage location in memory. Because it is a variable, you could change its value later in your program if you wanted to.\n\n```c\n#include <stdio.h>\n\n#define PI 3.14\n\nint main() {\n    double pi_var = 3.14;\n    printf(\"Defined PI: %f\\n\", PI);\n    printf(\"Variable pi: %f\\n\", pi_var);\n    return 0;\n}\n```\n\nThis program prints:\n```text\nDefined PI: 3.140000\nVariable pi: 3.140000\n```",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "S-C5|rag": {
+   "id": "S-C5",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 3.61,
+   "prompt_chars": 16578,
+   "answer": "You can write your own function in SeeC by placing a Define Func node on the canvas and then calling it using a Call Func node connected inside your Main node's chain. \n\nA **Define Func** node is a standalone block that creates a reusable piece of code with a name, much like a mini-program. Because it stands on its own, it has no Prev handle; its Body handle connects the instructions that run when the function is used. A **Call Func** node is placed inside your `main` function's wired chain to actually run that code and optionally save its result.\n\n```c\n#include <stdio.h>\n\nint add(int a, int b) {\n    return a + b;\n}\n\nint main() {\n    int sum = add(3, 4);\n    printf(\"%d\\n\", sum);\n    return 0;\n}\n```\n\nThis program prints `7`.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "P14|rag": {
+   "id": "P14",
+   "set": "program",
+   "condition": "rag",
+   "seconds": 3.92,
+   "prompt_chars": 16471,
+   "answer": "To print the factorial of 7, you can use a loop that multiplies numbers from 2 up to 7 together, just like we did for 5!\n\nA factorial (written with an exclamation mark, like $7!$) means multiplying all whole numbers from 1 up to that number: $1 \\times 2 \\times 3 \\times 4 \\times 5 \\times 6 \\times 7$. To calculate this in C, we set up a variable for our number (`n = 7`) and a `result` variable starting at `1`. Then, a `For` loop multiplies `result` by each number `i` from 2 up to `n`. Because factorials get very large very quickly, we use a `long` variable type for the result and print it using `%ld` in our `Printf` node.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int n = 7;\n    long result = 1;\n    for (int i = 2; i <= n; i++) {\n        result *= i;\n    }\n    printf(\"%d! = %ld\\n\", n, result);\n    return 0;\n}\n```\n\nThis program prints:\n```text\n7! = 5040\n```",
+   "correct": true,
+   "why": "",
+   "output": "7! = 5040\n"
+  },
+  "C-C2|rag": {
+   "id": "C-C2",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 4.52,
+   "prompt_chars": 16863,
+   "answer": "You use `malloc` when your array needs to change in size or live beyond a single function, whereas a normal array has a fixed size determined when you write the code. When you are finished with that memory, you must return it to the system using `free`.\n\n`malloc` (which stands for *memory allocation*) asks the computer for a specific number of bytes while your program is running. A normal array (like `int numbers[10];`) is stuck with its size forever. With `malloc`, you can ask for memory based on user input or data that grows.\n\nWhen you are done using memory from `malloc`, calling `free` releases it back to the computer. If you forget to free it, your program causes a *memory leak*, which wastes computer memory.\n\nHere is a complete program that uses `malloc` and `free`:\n\n```c\n#include <stdio.h>\n#include <stdlib.h>\n\nint main() {\n    int *numbers = malloc(5 * sizeof(int));\n    \n    if (numbers != NULL) {\n        numbers[0] = 42;\n        printf(\"%d\\n\", numbers[0]);\n    }\n    \n    free(numbers);\n    return 0;\n}\n```\n\nThis program prints `42`.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "P12|rag": {
+   "id": "P12",
+   "set": "program",
+   "condition": "rag",
+   "seconds": 2.88,
+   "prompt_chars": 16430,
+   "answer": "To print the sum of numbers from 1 to 50, you can use a `For` loop that adds each number to a running total, just like summing numbers from 1 to 10.\n\nHere is how it works step by step:\n1. Create a **Variable** node named `n` and set its value to `50` to decide where the counting stops.\n2. Create another **Variable** node named `sum` and set its value to `0` to store our running total.\n3. Use a `For` loop node to count from `1` up to `n`, increasing by one each time.\n4. Inside the loop's **Body**, add the current loop number to `sum`.\n5. Finally, use a `Printf` node to show the result on the screen.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int n = 50;\n    int sum = 0;\n    for (int i = 1; i <= n; i++) {\n        sum += i;\n    }\n    printf(\"Sum: %d\\n\", sum);\n    return 0;\n}\n```\n\nThis program prints:\n```text\nSum: 1275\n```",
+   "correct": true,
+   "why": "",
+   "output": "Sum: 1275\n"
+  },
+  "R-C5|rag": {
+   "id": "R-C5",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 3.37,
+   "prompt_chars": 16610,
+   "answer": "To group related values like `x` and `y` together under a new type, you use a Struct node, and then create a variable with a Struct Var node.\n\nHere is how it works step by step:\n1. Place a Struct node on the canvas to define your new type. Name the struct `Point` and add its member variables, `int x` and `int y`. Remember, the Struct node stands alone on the canvas and doesn't need to be wired into `main`.\n2. Connect a Struct Var node below `Main`. Choose `Point` as its type, name your variable `p`, and set its initial values to `{3, 4}`.\n3. Use a Printf node below that to print the `x` value by writing `p.x` inside the format string.\n\n```c\n#include <stdio.h>\n\nstruct Point {\n    int x;\n    int y;\n};\n\nint main() {\n    struct Point p = {3, 4};\n    printf(\"%d\\n\", p.x);\n    return 0;\n}\n```\nThis program prints `3`.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "P1|rag": {
+   "id": "P1",
+   "set": "program",
+   "condition": "rag",
+   "seconds": 2.09,
+   "prompt_chars": 16859,
+   "answer": "To print numbers from 1 to 5, you can use a loop that repeats five times, or simply use five separate print statements. A loop is the neatest way to do it in C!\n\nHere is how a loop works: a variable acts as a counter starting at 1. Each time the loop runs, it prints the current number and then adds 1 to the counter. The loop stops as soon as the counter goes past 5.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int i = 1;\n    while (i <= 5) {\n        printf(\"%d\\n\", i);\n        i++;\n    }\n    return 0;\n}\n```\n\nThis program prints:\n```text\n1\n2\n3\n4\n5\n```",
+   "correct": true,
+   "why": "",
+   "output": "1\n2\n3\n4\n5\n"
+  },
+  "R-S1|rag": {
+   "id": "R-S1",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 3.28,
+   "prompt_chars": 16671,
+   "answer": "To print text to the screen in C, you use the `Printf` node with your message inside a format string. \n\nIn SeeC, you place a `Printf` node on your canvas and wire it below your `Main` node. Then, open the Format String box on the `Printf` node and type your message wrapped in double quotes. To make the terminal start a new line after the text, add `\\n` at the end of the message. \n\nHere is a complete C program that prints Hello, World!:\n\n```c\n#include <stdio.h>\n\nint main() {\n    printf(\"Hello, World!\\n\");\n    return 0;\n}\n```\n\nWhen you run this program, the terminal output will be:\n```text\nHello, World!\n```",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "P13|norag": {
+   "id": "P13",
+   "set": "program",
+   "condition": "norag",
+   "seconds": 3.52,
+   "prompt_chars": 16060,
+   "answer": "You can write a `For` loop to visit every number from 10 to 20, and then check each one with an `If` node to see if it is even.\n\nIn C, a loop lets you repeat a block of code many times. To check if a number is even, we use the remainder operator (`%`). If a number divided by 2 has a remainder of 0 (`number % 2 == 0`), it is an even number.\n\nHere is a complete C program that does this:\n\n```c\n#include <stdio.h>\n\nint main() {\n    for (int i = 10; i <= 20; i++) {\n        if (i % 2 == 0) {\n            printf(\"%d\\n\", i);\n        }\n    }\n    return 0;\n}\n```\n\nThis program prints:\n```text\n10\n12\n14\n16\n18\n20\n```",
+   "correct": true,
+   "why": "",
+   "output": "10\n12\n14\n16\n18\n20\n"
+  },
+  "S-S2|norag": {
+   "id": "S-S2",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 1.38,
+   "prompt_chars": 16050,
+   "answer": "The **Scanf** node is used in SeeC to read a number that you type into the terminal. \n\nA **Scanf** node is a data node that asks the computer to wait for input from the keyboard and store it in a variable. To read a number safely, you need to type the format specifier (like `%d` for a whole number) into its format box and put an ampersand (`&`) before the variable name in its variable box.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int age;\n    printf(\"Enter your age: \");\n    scanf(\"%d\", &age);\n    printf(\"You are %d years old.\\n\", age);\n    return 0;\n}\n```\n\nWhen you run this program, it prints `Enter your age: `, waits for you to type a number and press Enter, and then prints `You are [your number] years old.`",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "S-S3|rag": {
+   "id": "S-S3",
+   "set": "qa",
+   "condition": "rag",
+   "seconds": 1.23,
+   "prompt_chars": 16644,
+   "answer": "Every SeeC program starts from the Main node. \n\nThink of the Main node as the front door of your program. When you press Run, the computer enters through **Main** and runs each connected statement from top to bottom. In C code, this creates the starting function `int main()`.\n\n```c\n#include <stdio.h>\n\nint main() {\n    printf(\"Hello, SeeC!\");\n    return 0;\n}\n```\n\nThis program prints:\n`Hello, SeeC!`",
+   "coverage": 1.0,
+   "covered": [
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "R-C3|norag": {
+   "id": "R-C3",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 4.18,
+   "prompt_chars": 16109,
+   "answer": "To keep asking for a number until the user types zero, you can use a **Do-While loop** combined with a **Variable** to count the entries and a **Scanf** node to read the input. \n\nA loop repeats a set of instructions as long as a certain condition stays true. A Do-While loop runs its instructions at least once before checking the condition at the end, which is ideal here because we always need to ask the user for a number at least once.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int num;\n    int count = 0;\n    \n    do {\n        printf(\"Enter a number (0 to stop): \");\n        scanf(\"%d\", &num);\n        if (num != 0) {\n            count = count + 1;\n        }\n    } while (num != 0);\n    \n    printf(\"You entered %d numbers.\\n\", count);\n    return 0;\n}\n```\n\nThis program prints:\n```text\nEnter a number (0 to stop): 5\nEnter a number (0 to stop): 3\nEnter a number (0 to stop): 0\nYou entered 2 numbers.\n```",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "R-S3|norag": {
+   "id": "R-S3",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 8.53,
+   "prompt_chars": 16056,
+   "answer": "To declare a variable for a decimal number like `9.99`, you use the `float` type in C. In SeeC, you can do this by dragging a **Variable** node onto your canvas.\n\nHere is how it works step by step:\n1. Find the **Variable** node in the palette and add it to your canvas, connecting it below your **Main** node.\n2. In the boxes on the **Variable** node, set the type to `float`, the name to `price`, and the value to `9.99`. A `float` is a data type in C used to store numbers with fractional parts, like decimals.\n\n```c\n#include <stdio.h>\n\nint main() {\n    float price = 9.99;\n    printf(\"%f\\n\", price);\n    return 0;\n}\n```\n\nThis program prints:\n```text\n9.990000\n```",
+   "coverage": 1.0,
+   "covered": [
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "P16|norag": {
+   "id": "P16",
+   "set": "program",
+   "condition": "norag",
+   "seconds": 2.47,
+   "prompt_chars": 16086,
+   "answer": "To convert Celsius to Fahrenheit in C, you can use a simple math formula: multiply the Celsius temperature by 9, divide by 5, and then add 32. \n\nHere is how it works step by step:\n1. **Variables**: We need a variable to hold the Celsius temperature and another variable to hold the calculated Fahrenheit temperature. In C, we store whole numbers using `int`.\n2. **Math**: The formula in C looks like `(celsius * 9) / 5 + 32`. We do the multiplication and division first, then add 32.\n3. **Printing**: We use a `Printf` node to show the final result on the screen.\n\nHere is a complete C program that does this:\n\n```c\n#include <stdio.h>\n\nint main() {\n    int celsius = 25;\n    int fahrenheit = (celsius * 9) / 5 + 32;\n    \n    printf(\"25 degrees Celsius is %d degrees Fahrenheit\\n\", fahrenheit);\n    \n    return 0;\n}\n```\n\nThis program prints:\n```text\n25 degrees Celsius is 77 degrees Fahrenheit\n```",
+   "correct": true,
+   "why": "",
+   "output": "25 degrees Celsius is 77 degrees Fahrenheit\n"
+  },
+  "D-C5|norag": {
+   "id": "D-C5",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 3.22,
+   "prompt_chars": 16063,
+   "answer": "Your `switch` prints both days because the code falls straight through from one case into the next without stopping. \n\nIn C, once a case matches, the program runs all the statements below it until it hits the end of the `switch` or a `Break` node. To stop this, you need a `Break` node at the end of each case block.\n\nHere is how a proper `switch` works:\n\n```c\n#include <stdio.h>\n\nint main() {\n    int day = 1;\n    switch (day) {\n        case 1:\n            printf(\"Monday\\n\");\n            break;\n        case 2:\n            printf(\"Tuesday\\n\");\n            break;\n        default:\n            printf(\"Another day\\n\");\n    }\n    return 0;\n}\n```\n\nThis program prints:\n```text\nMonday\n```\n\nTo fix your canvas, add a `Break` node inside the Body of your first case so it stops the `switch` after printing \"Monday\".",
+   "coverage": 0.5,
+   "covered": [
+    true,
+    false
+   ],
+   "misconceptions": [],
+   "correct": false
+  },
+  "P10|norag": {
+   "id": "P10",
+   "set": "program",
+   "condition": "norag",
+   "seconds": 2.44,
+   "prompt_chars": 16071,
+   "answer": "Yes, here is a complete C program that checks if the number 29 is prime and prints the result.\n\nTo check if a number is prime, we see if it can be divided evenly by any number other than 1 and itself. Since 29 is not divisible by any whole number from 2 up to its square root, it is a prime number.\n\n```c\n#include <stdio.h>\n\nint main() {\n    int n = 29;\n    int is_prime = 1;\n\n    for (int i = 2; i * i <= n; i++) {\n        if (n % i == 0) {\n            is_prime = 0;\n            break;\n        }\n    }\n\n    if (is_prime) {\n        printf(\"29 is a prime number.\\n\");\n    } else {\n        printf(\"29 is not a prime number.\\n\");\n    }\n\n    return 0;\n}\n```\n\nThis program prints:\n```text\n29 is a prime number.\n```",
+   "correct": true,
+   "why": "",
+   "output": "29 is a prime number.\n"
+  },
+  "R-C1|norag": {
+   "id": "R-C1",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 4.54,
+   "prompt_chars": 16089,
+   "answer": "To add the numbers from 1 to 10 and print the sum, your program will print `55`.\n\nHere is how it works step by step:\n1. We use a **Variable** node to keep track of the total sum, starting at `0`.\n2. We use a **For** loop node to count from `1` up to `10`. A loop repeats a set of instructions a specific number of times.\n3. Inside the loop, we use an **Assign** node to add the current loop number to our sum variable on each step.\n4. After the loop finishes, we use a **Printf** node to print the final sum.\n\nHere is what the complete C program looks like:\n\n```c\n#include <stdio.h>\n\nint main() {\n    int sum = 0;\n    for (int i = 1; i <= 10; i++) {\n        sum = sum + i;\n    }\n    printf(\"Sum: %d\\n\", sum);\n    return 0;\n}\n```\n\nThis program prints:\n```text\nSum: 55\n```",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  },
+  "P16|rag": {
+   "id": "P16",
+   "set": "program",
+   "condition": "rag",
+   "seconds": 2.46,
+   "prompt_chars": 16535,
+   "answer": "To convert 25 degrees Celsius to Fahrenheit, you can use a formula that multiplies the Celsius value by $9.0 / 5.0$ and adds $32$. \n\nTo do this in SeeC, you start with a Main node, use a Variable node to hold your Celsius temperature, and use a Printf node to calculate and display the converted temperature. \n\nIn C, dividing two whole numbers like `9 / 5` gives a whole number result (`1`), which causes incorrect math. By using `9.0` and `5.0` or starting with a `double` variable, C keeps the decimal places for an accurate conversion.\n\nHere is a complete C program that does this:\n\n```c\n#include <stdio.h>\n\nint main() {\n    double c = 25.0;\n    double f = c * 9.0 / 5.0 + 32.0;\n    printf(\"25.0 Celsius is %.1f Fahrenheit\\n\", f);\n    return 0;\n}\n```\n\nThis program prints:\n```text\n25.0 Celsius is 77.0 Fahrenheit\n```",
+   "correct": true,
+   "why": "",
+   "output": "25.0 Celsius is 77.0 Fahrenheit\n"
+  },
+  "D-C4|norag": {
+   "id": "D-C4",
+   "set": "qa",
+   "condition": "norag",
+   "seconds": 4.72,
+   "prompt_chars": 16070,
+   "answer": "When you divide two whole numbers in C, the result is always a whole number, so any fractional part is thrown away. To get 3.5, you need to use decimal numbers instead of whole numbers.\n\nHere is how it works step by step:\n\n1. **Integer Division:** Both `7` and `2` are integers (whole numbers). When C divides an integer by an integer, it performs \"integer division.\" This means it drops anything after the decimal point, turning `3.5` into `3`.\n2. **Decimal Numbers (Floats):** To keep the fraction, at least one of the numbers needs to be a floating-point number (a number with a decimal point). \n3. **Format Specifier:** In your `Printf` node, `%d` tells C to print an integer. To print a decimal number, you must use `%f` instead.\n\nHere is a complete C program that shows how to get the correct decimal result:\n\n```c\n#include <stdio.h>\n\nint main() {\n    printf(\"%f\\n\", 7.0 / 2.0);\n    return 0;\n}\n```\n\nThis program prints `3.500000` because `7.0` and `2.0` tell C to do decimal division, and `%f` tells it to display the decimal result.",
+   "coverage": 1.0,
+   "covered": [
+    true,
+    true,
+    true
+   ],
+   "misconceptions": [],
+   "correct": true
+  }
+ }
+}

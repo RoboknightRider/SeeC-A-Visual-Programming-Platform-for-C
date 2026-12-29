@@ -2,6 +2,8 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { getTimestamp } from '../lib/utils';
 import type { ServerEvent } from '../shared/protocol';
 
+type LogKind = Exclude<ServerEvent, 'Variables'>;
+
 /** Keeps long-running/looping programs from growing the terminal (and its re-render cost) without bound. */
 const MAX_LINES = 2000;
 /** Safety cap on what is sent to the AI; errors are almost always at the end of the log. */
@@ -12,10 +14,10 @@ export const RUN_STARTED = 'Starting execution via WebSocket...';
 export const DEBUG_STARTED = 'Spawning GDB Environment (-g -O0)...';
 
 /** A line's first characters say what it is (TerminalPanel colours it by them). */
-const PREFIXES: Record<ServerEvent, string> = { Status: '', Error: '! ', Outputs: '> ' };
+const PREFIXES: Record<LogKind, string> = { Status: '', Error: '! ', Outputs: '> ' };
 
 /** The log with a message added. `continues`: it goes on where the last line of output stopped. */
-function appendMessage(lines: string[], type: ServerEvent, message: string, continues: boolean): string[] {
+function appendMessage(lines: string[], type: LogKind, message: string, continues: boolean): string[] {
   const added = message.replace(/\r\n?/g, '\n').split('\n').map(line => PREFIXES[type] + line);
   const kept = lines.slice(-MAX_LINES);
   if (continues && kept.length) kept[kept.length - 1] += added.shift()!.slice(PREFIXES[type].length);
@@ -36,9 +38,9 @@ export function useTerminal() {
   const [open, setOpen] = useState(false);
   const [lines, setLines] = useState<string[]>([]);
   const [hasError, setHasError] = useState(false);
-  const lastTypeRef = useRef<ServerEvent | null>(null);
+  const lastTypeRef = useRef<LogKind | null>(null);
 
-  const log = useCallback((type: ServerEvent, message: string) => {
+  const log = useCallback((type: LogKind, message: string) => {
     if (!message) return;
     const continues = type === 'Outputs' && lastTypeRef.current === 'Outputs';
     lastTypeRef.current = type;
@@ -47,7 +49,7 @@ export function useTerminal() {
   }, []);
 
   /** A message from the app itself, with the time. */
-  const logTimed = useCallback((type: ServerEvent, message: string) => log(type, `[${getTimestamp()}] ${message}`), [log]);
+  const logTimed = useCallback((type: LogKind, message: string) => log(type, `[${getTimestamp()}] ${message}`), [log]);
   const clearError = useCallback(() => setHasError(false), []);
   const clear = useCallback(() => {
     setLines([]);

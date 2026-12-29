@@ -19,6 +19,7 @@ function isOwnPage(origin: string | undefined, host: string | undefined): boolea
 }
 
 function handleMessage(session: ClientSession, { action, data = '' }: ClientMessage) {
+  if (typeof data !== 'string') throw new Error('data must be text');
   log(`Received ${action}`);
   switch (action) {
     case 'RUN_CODE': return void runProgram(session, data);

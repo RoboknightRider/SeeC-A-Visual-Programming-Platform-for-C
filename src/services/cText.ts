@@ -12,3 +12,18 @@ export const codeOnly = (code: string) => replaceLiterals(stripComments(code), '
 
 /** Whether the program reads a typed value. (getchar is left out: it's also used just to pause.) */
 export const readsTypedInput = (code: string) => /\b(scanf|fgets)\s*\(/.test(codeOnly(code));
+
+/** Whether it starts as a C string does. */
+export const isCString = (text: string) => text.trimStart().startsWith('"');
+
+/**
+ * What the learner typed, as a C string: Hello -> "Hello", and a quote missing at either end is
+ * added. Text that has its quotes already, or no text, stays as it is.
+ */
+export function toCString(typed: string): string {
+  if (!typed.trim()) return '';
+  const quotes = typed.match(/\\.|"/g)?.filter(found => found === '"').length ?? 0;
+  if (isCString(typed)) return quotes % 2 ? `${typed}"` : typed;
+  if (quotes === 1 && /"\s*$/.test(typed)) return `"${typed}`; // only the first one is missing
+  return `"${typed.replace(/\\.|"/g, found => (found === '"' ? '\\"' : found))}"`;
+}

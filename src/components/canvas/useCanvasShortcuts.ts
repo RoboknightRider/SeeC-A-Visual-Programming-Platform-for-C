@@ -16,6 +16,7 @@ interface Shortcuts {
   redo: () => void;
   copy: () => void;
   paste: () => void;
+  selectAll: () => void;
 }
 
 /**
@@ -23,7 +24,7 @@ interface Shortcuts {
  * or with text selected anywhere (tutorial card, code panel, chat), the browser's own copy/paste
  * must work; otherwise copying instructions would put node JSON on the clipboard.
  */
-export function useCanvasShortcuts({ disabled, undo, redo, copy, paste }: Shortcuts) {
+export function useCanvasShortcuts({ disabled, undo, redo, copy, paste, selectAll }: Shortcuts) {
   const handleKeyDown = useStableCallback((event: KeyboardEvent) => {
     const target = event.target as HTMLElement | null;
     if (disabled || !(event.ctrlKey || event.metaKey) || isEditable(target) || !isCanvas(target)) return;
@@ -39,6 +40,9 @@ export function useCanvasShortcuts({ disabled, undo, redo, copy, paste }: Shortc
       case 'v':
         event.preventDefault();
         return paste();
+      case 'a':
+        event.preventDefault(); // not the text of the whole page
+        return selectAll();
     }
   });
 

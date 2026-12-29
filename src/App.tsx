@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ReactFlowProvider } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { Chatbox } from './components/Chatbox';
@@ -11,6 +11,7 @@ import { TopBar } from './components/TopBar';
 import { LevelSelector } from './components/tutorial/LevelSelector';
 import { TutorialProvider, useTutorialActions } from './components/tutorial/TutorialContext';
 import { TutorialOverlay } from './components/tutorial/TutorialOverlay';
+import { UiTour, type TourNeed } from './components/tutorial/UiTour';
 import { WelcomeModal } from './components/tutorial/WelcomeModal';
 import { usePanelWidth } from './hooks/usePanelWidth';
 import { useProgramRunner } from './hooks/useProgramRunner';
@@ -18,6 +19,7 @@ import { useStableCallback } from './hooks/useStableCallback';
 import { lastRunLog, useTerminal } from './hooks/useTerminal';
 import { downloadText } from './lib/download';
 import { readText, writeText } from './lib/storage';
+import { CODE_SIZES, TEXT_SCALES, useSettings } from './services/settings';
 
 const THEME_KEY = 'seec-theme';
 
@@ -54,6 +56,7 @@ async function compileProblem(code: string): Promise<string | null> {
 function Workspace({ flowActionsRef }: { flowActionsRef: React.RefObject<FlowCanvasActions | null> }) {
   const tutorial = useTutorialActions();
   const [theme, setTheme] = useTheme();
+  const { codeSize, paletteSize } = useSettings();
   const [generatedCode, setGeneratedCode] = useState('');
   const [nodesCount, setNodesCount] = useState(0);
 
@@ -71,6 +74,11 @@ function Workspace({ flowActionsRef }: { flowActionsRef: React.RefObject<FlowCan
   const terminal = useTerminal();
   const runner = useProgramRunner({ code: generatedCode, terminal, onRunFinished: tutorial.reportRunResult });
   const programRunning = runner.state !== 'idle';
+  const { debugLine, debugFrame } = runner;
+  const debug = useMemo(
+    () => (debugLine === null ? null : { code: generatedCode, line: debugLine, frame: debugFrame }),
+    [generatedCode, debugLine, debugFrame],
+  );
 
   // The tutorial's Run & check shows its stages and output in this terminal, and uses this Run
   // when the tutor server is offline.
@@ -78,6 +86,20 @@ function Workspace({ flowActionsRef }: { flowActionsRef: React.RefObject<FlowCan
     tutorial.registerTerminal({ open: () => terminal.setOpen(true), log: terminal.log, run: runner.runWithInput });
     return () => tutorial.registerTerminal(null);
   }, [tutorial, terminal.setOpen, terminal.log, runner.runWithInput]);
+
+  /** Level 0 points at every part of the screen, so none may be closed or covered. */
+  const showWholeScreen = useCallback(() => {
+    setSidebarOpen(true);
+    setCodePanelOpen(true);
+    terminal.setOpen(true);
+    setShowChat(false);
+    setShowSettings(false);
+  }, [terminal.setOpen]);
+  const openForTour = useStableCallback((need: TourNeed | null) => {
+    setShowSettings(need === 'settings');
+    if (need === 'debugger') { if (runner.state !== 'debugging') runner.debug(); }
+    else if (runner.state === 'debugging') runner.stop();
+  });
 
   // ----- Chat -----
   const explainError = useStableCallback(() => {
@@ -135,7 +157,14 @@ function Workspace({ flowActionsRef }: { flowActionsRef: React.RefObject<FlowCan
   });
 
   return (
-    <div data-theme={theme} className="flex flex-col h-screen w-screen bg-zinc-950 overflow-hidden">
+    <div
+      data-theme={theme}
+      style={{
+        '--code-size': `${CODE_SIZES[codeSize]}px`,
+        '--palette-scale': TEXT_SCALES[paletteSize],
+      } as React.CSSProperties}
+      className="flex flex-col h-screen w-screen bg-zinc-950 overflow-hidden"
+    >
       <input
         type="file"
         ref={fileInputRef}
@@ -177,11 +206,12 @@ function Workspace({ flowActionsRef }: { flowActionsRef: React.RefObject<FlowCan
         />
 
         <div className="flex-1 min-w-0 flex flex-col relative">
-          <div className="flex-1 relative">
+          <div className="flex-1 relative" data-tour="canvas">
             <FlowCanvas
               onCodeChange={setGeneratedCode}
               onNodesCountChange={setNodesCount}
               editingDisabled={programRunning}
+              debug={debug}
               registerActions={registerFlowActions}
             />
             <TutorialOverlay code={generatedCode} />
@@ -225,6 +255,7 @@ function Workspace({ flowActionsRef }: { flowActionsRef: React.RefObject<FlowCan
       />
 
       <LevelSelector />
+      <UiTour onOpen={showWholeScreen} onNeed={openForTour} />
       <WelcomeModal />
     </div>
   );

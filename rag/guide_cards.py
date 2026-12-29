@@ -30,6 +30,7 @@ CARDS_PATH = SCRIPT_DIR / "dataset_guide_cards.jsonl"
 REGISTRY_PATH = SCRIPT_DIR / "node_registry.json"
 
 COVERED = 0.5          # Match.coverage from which an entry answers the question's topic
+RELATED = 0.3         # Match.exact from which a whole program is close enough to be the model's example
 DIRECT = 0.8           # Match.exact from which a card is the answer
 DIRECT_TROUBLE = 0.95  # the same when the learner describes a problem of their own
 MAX_DIRECT_CHARS = 160 # a longer question has details a ready-made card can't know about

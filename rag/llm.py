@@ -48,6 +48,7 @@ N_CTX = int(os.environ.get("SEEC_CTX", "2048"))
 GPU_LAYERS = int(os.environ.get("SEEC_GPU_LAYERS", "0"))
 # Only a dead llama-server is given up on: no data at all for this long (not a limit on the answer).
 LOCAL_STALL_TIMEOUT_S = 600
+LOCAL_LOAD_TIMEOUT_S = 180     # and llama-server may take this long to load the model
 
 CLOUD_MODE = os.environ.get("SEEC_CLOUD_AI", "auto").lower()   # auto | off
 CLOUD_MODEL = env_value("SEEC_CLOUD_MODEL") or "gemini-3.5-flash-lite"  # same model as server/aiProviders.ts
@@ -55,6 +56,54 @@ CLOUD_MODEL = env_value("SEEC_CLOUD_MODEL") or "gemini-3.5-flash-lite"  # same m
 # Gemini 2.5 takes a token budget; newer models reject that and take a level.
 CLOUD_THINKING = {"thinkingBudget": 0} if "gemini-2.5" in CLOUD_MODEL else {"thinkingLevel": "minimal"}
 CLOUD_HOST = "generativelanguage.googleapis.com"
+
+
+# The C code in a local answer is likely wrong when the average log-probability of its tokens (0 = certain,
+# more negative = guessing) is at or below this. From the Qwen2.5-Coder 1.5B benchmark (seed 42; seeds 67
+# and 69 gave -0.022): a weak cut-off that flags most code. Measure it again for another model.
+# server/config.ts has the same default; see "How sure the local model is" in README.md.
+DEFAULT_MIN_LOGPROB = -0.030
+
+Token = tuple[str, float]  # a piece of the answer and its log-probability
+
+
+def _min_logprob() -> float | None:
+    value = (env_value("SEEC_LOCAL_MIN_LOGPROB") or "").strip().lower()
+    if value == "off":
+        return None
+    try:
+        limit = float(value or DEFAULT_MIN_LOGPROB)
+    except ValueError:
+        limit = math.nan
+    if math.isfinite(limit) and limit < 0:
+        return limit
+    log.warning("SEEC_LOCAL_MIN_LOGPROB must be a number below 0, or off (it is %r); using %s", value, DEFAULT_MIN_LOGPROB)
+    return DEFAULT_MIN_LOGPROB
+
+
+MIN_LOGPROB = _min_logprob()  # until the learner picks one in Settings
+TEMPERATURE = 0.3
+
+
+def code_logprob(tokens: list[Token]) -> float | None:
+    """The average log-probability inside the answer's ``` blocks; None without any."""
+    text, inside = "", []
+    for token, logprob in tokens:
+        was_open = text.count("```") % 2 == 1
+        text += token
+        if was_open and text.count("```") % 2 == 1:
+            inside.append(logprob)
+    return sum(inside) / len(inside) if inside else None
+
+
+def is_unsure(tokens: list[Token], limit: float | None) -> bool:
+    """Whether the answer's code is likely wrong: its log-probability is at or below `limit` (None = don't check).
+    False when it has no code, or no log-probabilities are known."""
+    mean = code_logprob(tokens) if limit is not None else None
+    if mean is None:
+        return False
+    log.info("code in the local answer: mean log-probability %.3f (limit %.3f)", mean, limit)
+    return mean <= limit
 
 
 class LLMUnavailable(Exception):
@@ -101,22 +150,41 @@ class ServerBackend:
 
     name = "llama-server"
 
-    def online(self) -> bool:
+    @staticmethod
+    def _health() -> int | None:
+        """200 = ready, 503 = still loading the model, None = no server there."""
         try:
             with urlopen(re.sub(r"/v1/.*$", "/health", LLM_URL), timeout=1.5) as resp:
-                return resp.status == 200
+                return resp.status
+        except HTTPError as exc:
+            return exc.code
         except (URLError, OSError):
-            return False
+            return None
+
+    def online(self) -> bool:
+        """Also while the model loads (the first minute after starting the app): chat() waits for it."""
+        return self._health() in (200, 503)
+
+    def _wait_until_loaded(self, deadline: float) -> None:
+        give_up = min(deadline, time.monotonic() + LOCAL_LOAD_TIMEOUT_S)
+        while self._health() == 503:
+            if time.monotonic() >= give_up:
+                raise LLMUnavailable("the model is still loading; try again in a minute")
+            time.sleep(1)
 
     def chat(self, messages: list[dict[str, str]], max_tokens: int, deadline: float,
-             on_text: OnText | None = None, stop_at: StopAt | None = None) -> str:
+             on_text: OnText | None = None, stop_at: StopAt | None = None,
+             tokens: list[Token] | None = None, temperature: float = TEMPERATURE) -> str:
         """Streams the answer. With a finite deadline (warm-up only) it stops there, keeping
         whatever full sentences were written; with `math.inf` it waits for the whole answer.
+        `tokens` receives each token with its log-probability.
         Closing the stream also tells llama-server to stop."""
+        self._wait_until_loaded(deadline)
         body = json.dumps({
-            "messages": messages, "max_tokens": max_tokens, "temperature": 0.3, "stream": True,
+            "messages": messages, "max_tokens": max_tokens, "temperature": temperature, "stream": True,
             # Reuse the cached prompt prefix (system prompt) between requests: far less to re-read.
             "cache_prompt": True,
+            **({"logprobs": True} if tokens is not None else {}),
         })
         req = Request(LLM_URL, data=body.encode("utf-8"), headers={"Content-Type": "application/json"})
         text, cut_off = "", False
@@ -138,7 +206,10 @@ class ServerBackend:
                         payload = line[5:].strip()
                         if payload == "[DONE]":
                             break
-                        delta = json.loads(payload)["choices"][0].get("delta", {})
+                        choice = json.loads(payload)["choices"][0]
+                        delta = choice.get("delta", {})
+                        if tokens is not None:
+                            tokens += [(t["token"], t["logprob"]) for t in (choice.get("logprobs") or {}).get("content") or []]
                         piece = delta.get("content") or ""
                         text += piece
                         if stop_at and (end := stop_at(text)) is not None:
@@ -177,7 +248,7 @@ class ServerBackend:
         and caches the shared system-prompt prefix, so the learner's first question isn't the slow one."""
         started = time.monotonic()
         while time.monotonic() - started < max_wait_s:
-            if self.online():
+            if self._health() == 200:
                 try:
                     t = time.monotonic()
                     self.chat([{"role": "system", "content": system}, {"role": "user", "content": "Say ready."}],
@@ -270,11 +341,13 @@ class InProcessBackend:
             return self._llm
 
     def chat(self, messages: list[dict[str, str]], max_tokens: int, deadline: float,
-             on_text: OnText | None = None, stop_at: StopAt | None = None) -> str:
+             on_text: OnText | None = None, stop_at: StopAt | None = None,
+             tokens: list[Token] | None = None, temperature: float = TEMPERATURE) -> str:
+        """`tokens` stays empty: llama-cpp-python would need over 1 GB more memory to report them."""
         llm = self._load()
         text = ""
         try:
-            for part in llm.create_chat_completion(messages=messages, max_tokens=max_tokens, temperature=0.3, stream=True):
+            for part in llm.create_chat_completion(messages=messages, max_tokens=max_tokens, temperature=temperature, stream=True):
                 piece = part["choices"][0].get("delta", {}).get("content") or ""
                 text += piece
                 if stop_at and (end := stop_at(text)) is not None:
@@ -337,7 +410,7 @@ class CloudBackend:
         body = json.dumps({
             "systemInstruction": {"parts": [{"text": system}]},
             "contents": contents,
-            "generationConfig": {"maxOutputTokens": max_tokens, "temperature": 0.3, "thinkingConfig": CLOUD_THINKING},
+            "generationConfig": {"maxOutputTokens": max_tokens, "temperature": TEMPERATURE, "thinkingConfig": CLOUD_THINKING},
         })
         req = Request(f"https://{CLOUD_HOST}/v1beta/models/{CLOUD_MODEL}:generateContent", data=body.encode("utf-8"),
                       headers={"Content-Type": "application/json", "x-goog-api-key": self._key or ""})
@@ -439,11 +512,13 @@ class Tutor:
 
     def ask(self, messages: list[dict[str, str]], max_tokens: int, deadline_s: float,
             cloud_timeout_s: float, prefer: str = "auto",
-            on_text: OnText | None = None, stop_at: StopAt | None = None) -> tuple[str, str]:
+            on_text: OnText | None = None, stop_at: StopAt | None = None,
+            tokens: list[Token] | None = None, temperature: float = TEMPERATURE) -> tuple[str, str]:
         """Answers with Gemini when it's usable, else (or if it fails) with the local model.
         prefer="local" (the learner picked Local Offline Mode) always uses the local model;
         prefer="cloud" never does (it raises instead).
-        `on_text` and `stop_at` apply to the local model only: Gemini answers in one piece, quickly.
+        `on_text`, `stop_at`, `tokens` (for is_unsure) and `temperature` apply to the local model
+        only: Gemini answers in one piece, quickly.
         Returns (text, mode) where mode is "cloud" or "local"."""
         deadline = time.monotonic() + deadline_s
         cloud_error = None
@@ -472,8 +547,9 @@ class Tutor:
 
         def work() -> None:
             try:
-                outcome["text"] = backend.chat(fit_to_context(messages, max_tokens), max_tokens, deadline, on_text, stop_at)
-            except Exception as exc:  # noqa: BLE001 - handed back to the caller below
+                outcome["text"] = backend.chat(fit_to_context(messages, max_tokens), max_tokens, deadline,
+                                               on_text, stop_at, tokens, temperature)
+            except BaseException as exc:  # noqa: BLE001 - handed back to the caller below
                 outcome["error"] = exc
             finally:
                 self._busy.release()
@@ -484,8 +560,8 @@ class Tutor:
         if "text" in outcome:
             return outcome["text"], "local"
         error = outcome.get("error")
-        if isinstance(error, LLMUnavailable):
-            raise error
+        if isinstance(error, LLMUnavailable) or (error and not isinstance(error, Exception)):
+            raise error  # the second kind comes from on_text: the learner no longer wants the answer
         raise LLMUnavailable(TOO_SLOW) from error
 
 

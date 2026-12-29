@@ -16,7 +16,7 @@ export const APP_CARDS: AppCardSource[] = [
       'Press **Run**. The result shows in the **Terminal Output** panel at the bottom.',
     ],
     why: 'New to C? Press **Levels** at the top and start with the first level. Each level teaches one node with small steps.',
-    tip: 'Only nodes connected below Main become part of the program. Include, Define, Struct and Define Func nodes stand on their own.',
+    tip: 'Only nodes connected to Main become part of the program; the others are marked **Not connected**. Include, Define, Struct and Define Func nodes stand on their own.',
   },
   {
     id: 'app-add-node', title: 'Add a node to the canvas',
@@ -69,6 +69,7 @@ export const APP_CARDS: AppCardSource[] = [
     steps: [
       '**Undo**: Ctrl+Z. **Redo**: Ctrl+Y or Ctrl+Shift+Z.',
       '**Copy Selected**: Ctrl+C copies the selected nodes and the wires between them.',
+      'Ctrl+A selects every node.',
       '**Paste Nodes**: Ctrl+V pastes them near the top left of the canvas area.',
       'Delete or Backspace removes what is selected. To select several nodes, hold Shift and drag a box around them.',
     ],
@@ -77,10 +78,11 @@ export const APP_CARDS: AppCardSource[] = [
   },
   {
     id: 'app-layout', title: 'Tidy up, zoom and move around the canvas',
-    asks: ['How do I arrange my nodes neatly?', 'How do I zoom in or out?', 'My nodes disappeared from the screen', 'What is Auto Layout?', 'How do I hide the minimap?', 'How do I move the canvas?'],
+    asks: ['How do I arrange my nodes neatly?', 'How do I zoom in or out?', 'My nodes disappeared from the screen', 'What is Auto Layout?', 'How do I arrange the nodes horizontally?', 'How do I hide the minimap?', 'How do I move the canvas?'],
     goal: 'You can move and zoom the canvas freely and let SeeC line the nodes up for you.',
     steps: [
       'Press **Auto Layout** at the top right of the canvas to arrange the nodes in program order.',
+      'Prefer left to right? Open **Settings** and set **Node layout** to **Horizontal**.',
       'Scroll the mouse wheel to zoom, and drag an empty spot to move around.',
       'Lost your nodes? Use Fit View in the controls at the bottom left to bring everything back into view.',
       '**Hide minimap** in the same controls turns the small map off.',
@@ -153,17 +155,17 @@ export const APP_CARDS: AppCardSource[] = [
   },
   {
     id: 'app-debug', title: 'Use Debug Mode to run line by line',
-    asks: ['How do I debug my program?', 'What is Debug Mode?', 'What do Step Into, Step Over and Step Out do?', 'How do I run my program step by step?', 'How do I use the debugger?'],
+    asks: ['How do I debug my program?', 'What is Debug Mode?', 'What do Step Into, Step Over and Step Out do?', 'How do I see the value of a variable?', 'How do I run my program step by step?', 'How do I use the debugger?'],
     goal: 'Debug Mode pauses your program at main and lets you run one line at a time.',
     steps: [
-      'Press **Debug Mode** at the top. The current line is highlighted in the **Code** panel.',
+      'Press **Debug Mode** at the top. The current line is highlighted in the **Code** panel, and its node is marked **Active** on the canvas.',
       '**Step Over** runs this line and goes to the next one.',
       '**Step Into** goes inside a function that the line calls.',
       '**Step Out** finishes the current function and returns to where it was called.',
       'Press **Stop** to leave Debug Mode.',
     ],
-    why: 'Following the highlighted line shows which branch of an If runs and how often a loop repeats.',
-    tip: 'SeeC doesn\'t list variable values while debugging. To see one, add a Printf node that prints it. Starting the debugger for the first time can take up to 20 seconds.',
+    why: 'Following the highlighted line shows which branch of an If runs and how often a loop repeats. The **Variables** list on the canvas shows what each variable holds; values the last step changed are highlighted.',
+    tip: 'A variable says "not set yet" until the line that declares it has run. Starting the debugger for the first time can take up to 20 seconds.',
   },
   {
     id: 'app-code-panel', title: 'Edit the C code and turn it into nodes',
@@ -234,26 +236,26 @@ export const APP_CARDS: AppCardSource[] = [
   },
   {
     id: 'app-xp', title: 'How XP, hints and stars work',
-    asks: ['What is XP?', 'How do I earn XP?', 'Do hints cost XP?', 'What does the star on a level mean?', 'Do I lose XP when I skip a step?'],
+    asks: ['What is XP?', 'How do I earn XP?', 'Do hints cost XP?', 'What does the star on a level mean?', 'How do I get a certificate?'],
     goal: 'XP shows how much of the tutorial you have done. Each step you finish pays its XP once.',
     steps: [
       'Finish a step to earn the XP shown above it.',
-      'A skipped step pays nothing.',
+      'Finished every level? Press **Certificate** in the **Levels** list, type your name and download it.',
       'Press **Hint** when you are stuck. Hints don\'t cost XP.',
     ],
     why: 'Finishing a level without any hint gives it a star. Playing it again keeps your best result.',
-    tip: 'Want a full score? Replay the level and do the steps you skipped.',
+    tip: 'Want a full score? Finish the levels you skipped.',
   },
   {
     id: 'app-stuck-step', title: 'When a tutorial step doesn\'t pass',
-    asks: ['Why doesn\'t my step pass?', 'I am stuck on a step', 'How do I reset a step?', 'How do I skip a step?', 'How do I go back to the previous step?', 'What does the Check button do?'],
+    asks: ['Why doesn\'t my step pass?', 'I am stuck on a step', 'How do I reset a step?', 'How do I skip a level?', 'How do I go back to the previous step?', 'What does the Check button do?'],
     goal: 'A step passes when the canvas matches what it asks for, so usually one small thing is missing.',
     steps: [
       'Press **Check**. It says exactly what is still missing.',
       'Press **Hint** for a tip. Ask again for a more detailed one.',
       'Remove nodes marked in amber: they don\'t belong to this step.',
       'Use **Reset step** to put the canvas back the way it was when the step began.',
-      '**Previous step** goes back, and **Skip step** moves on without XP.',
+      '**Previous step** goes back, and **Skip level** moves on to the next level. The skipped one stays unfinished.',
     ],
     why: 'Values must match the step: names in C are case-sensitive, and the node has to be connected into the program.',
     tip: 'Ask in the **Tutor** tab. It can see your canvas, your code and your last error.',

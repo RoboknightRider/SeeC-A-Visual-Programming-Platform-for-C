@@ -4,7 +4,7 @@
  *   node scripts/eval/evaluate_validation.mjs        (or: npm run eval:validation)
  *
  * For every level it replays a correct solution step by step, then breaks earlier work on purpose
- * and measures whether SeeC notices. Three experiments:
+ * and measures whether SeeC notices. Four experiments:
  *
  *   A. Correct play: at every step, does the checker raise a false alarm? Is each correct step accepted?
  *   B. Step-time detection: at every step, delete an earlier node, delete an earlier connection or
@@ -12,12 +12,15 @@
  *   C. Run-step comparison with a baseline: the same mutations on the finished program, judged by
  *      Algorithm 1 (before compiling) and by output-only checking (compile with GCC, run, and match
  *      the expected output, as online judges do).
+ *   D. Other kinds of mistakes, which the checker was never corrected on (A to C showed two weak spots
+ *      that were then fixed): a changed value on any other node, and two nodes swapped. Step checker only.
+ *      `npm run eval:validation -- --only-d` runs A, B and D without GCC and adds D to the saved results.
  *
  * Results go to eval/results/validation.json and are printed as tables.
  * Needs GCC (./gcc, or on PATH) for experiment C (skipped otherwise).
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -108,21 +111,34 @@ function wrongValueFor(source, current) {
 // ----- GCC -----
 
 const GCC = (await server.ssrLoadModule('/server/toolchain.ts')).getToolPath('gcc');
-const HAVE_GCC = GCC !== null;
+const ONLY_D = process.argv.includes('--only-d');
+const HAVE_GCC = GCC !== null && !ONLY_D;
 const workDir = mkdtempSync(path.join(tmpdir(), 'seec-eval-'));
 let compiles = 0;
 
-/** Compiles and runs C code; returns { ok, stage, stdout }. */
+/** Compiles and runs C code (each program once); returns { ok, stage, stdout }. */
+const results = new Map();
 function compileAndRun(code) {
+  if (!results.has(code)) results.set(code, compileAndRunOnce(code));
+  return results.get(code);
+}
+function compileAndRunOnce(code) {
   compiles++;
   const src = path.join(workDir, `p${compiles}.c`);
   const exe = path.join(workDir, `p${compiles}.exe`);
   writeFileSync(src, code);
-  const c = spawnSync(GCC, ['-std=c11', '-w', src, '-o', exe, '-lm'], { encoding: 'utf8', timeout: 30000 });
+  // Many broken programs don't compile: a syntax check says so without the slow link step.
+  const check = spawnSync(GCC, ['-std=c11', '-w', '-fsyntax-only', src], { encoding: 'utf8', timeout: 120000 });
+  if (check.status === 1) return { ok: false, stage: 'compile', stdout: '' };
+  const c = spawnSync(GCC, ['-std=c11', '-w', src, '-o', exe, '-lm'], { encoding: 'utf8', timeout: 120000 });
+  if (c.error) throw new Error(`GCC took too long; close other programs and try again (${c.error.message})`);
   if (c.status !== 0) return { ok: false, stage: 'compile', stdout: '' };
   const stdin = /\b(scanf|fgets)\s*\(/.test(code) ? '5\n3\n7\n2\n' : '';
-  const r = spawnSync(exe, [], { input: stdin, encoding: 'utf8', timeout: 5000 });
-  if (r.status !== 0) return { ok: false, stage: 'run', stdout: r.stdout ?? '' };
+  const run = (timeout) => spawnSync(exe, [], { input: stdin, encoding: 'utf8', timeout });
+  // Out of time: an endless loop, or only a slow start on a busy computer. A second, longer try tells them apart.
+  let r = run(5000);
+  if (r.error?.code === 'ETIMEDOUT') r = run(15000);
+  if (r.status !== 0) return { ok: false, stage: 'run', stdout: r.stdout?.slice(0, 1000) ?? '' };
   return { ok: true, stage: 'done', stdout: (r.stdout ?? '').replace(/\r\n/g, '\n') };
 }
 
@@ -243,6 +259,34 @@ try {
     return out;
   }
 
+  /** The mistakes of experiment D: values that mutations() leaves alone, and the ends of two connections exchanged. */
+  function otherMutations(level, index, flow) {
+    const out = [];
+    const configured = level.tutorialSteps.slice(0, index).filter((s) => s.stepType === 'configure')
+      .flatMap((s) => V.requiredFields(s).map((f) => ({ types: V.configureTypes(s, level), key: f.key, regex: f.regex })));
+    flow.nodes.forEach((node, at) => {
+      const newest = !flow.nodes.slice(at + 1).some((n) => type(n) === type(node));
+      for (const field of NODE_REGISTRY[type(node)]?.fields ?? []) {
+        const steps = configured.filter((c) => c.types.includes(type(node)) && c.key === field.key);
+        // Not: an empty field, one the learner words freely, or one mutations() already changes.
+        if (!String(node.data[field.key] ?? '').trim() || steps.some((c) => !c.regex || c.regex.test('777')) || (newest && steps.length)) continue;
+        const f = clone(flow);
+        f.nodes[at].data[field.key] = '777';
+        out.push({ kind: 'change other value', what: `${type(node)}.${field.key}`, flow: f });
+      }
+    });
+    const typeOfId = (id) => type(flow.nodes.find((n) => n.id === id));
+    flow.edges.forEach((a, i) => flow.edges.slice(i + 1).forEach((b, j) => {
+      if (a.source === b.target || b.source === a.target) return; // would make a loop
+      const f = clone(flow);
+      [f.edges[i].target, f.edges[i + 1 + j].target] = [b.target, a.target];
+      if (generateCCode(f.nodes, f.edges) === generateCCode(flow.nodes, flow.edges)) return; // the same program
+      const same = typeOfId(a.target) === typeOfId(b.target);
+      out.push({ kind: same ? 'swap same type' : 'swap different types', what: `${typeOfId(a.target)} <-> ${typeOfId(b.target)}`, flow: f });
+    }));
+    return out;
+  }
+
   const outputOk = (step, run) => {
     if (!run.ok) return false;
     const re = step.expectedValue ? new RegExp(step.expectedValue) : null;
@@ -251,6 +295,7 @@ try {
 
   const A = { steps: 0, falseAlarms: [], accepted: 0, acceptable: 0, notSimulated: [] };
   const B = { byKind: {} };
+  const D = { byKind: {}, missed: [] };
   const C = { levels: 0, excluded: [], alg: { tp: 0, fp: 0, fn: 0, tn: 0 }, out: { tp: 0, fp: 0, fn: 0, tn: 0 }, byKind: {}, beforeCompile: 0, missedByBoth: 0 };
 
   for (const level of api.getLevels()) {
@@ -270,6 +315,16 @@ try {
           const k = (B.byKind[m.kind] ??= { cases: 0, detected: 0 });
           k.cases++;
           if (V.regressionReason(step, level, m.flow)) k.detected++;
+        }
+      }
+
+      // D: at the run step, other kinds of mistakes
+      if (i === execIndex) {
+        for (const m of otherMutations(level, i, flow)) {
+          const k = (D.byKind[m.kind] ??= { cases: 0, detected: 0 });
+          k.cases++;
+          if (V.regressionReason(step, level, m.flow)) k.detected++;
+          else D.missed.push(`${level.displayName}: ${m.kind}, ${m.what}`);
         }
       }
 
@@ -320,8 +375,15 @@ try {
       compiles,
     } : 'skipped: gcc not found',
   };
+  const dCases = Object.values(D.byKind);
+  result.D = {
+    cases: dCases.reduce((s, k) => s + k.cases, 0), detected: dCases.reduce((s, k) => s + k.detected, 0),
+    byKind: Object.fromEntries(Object.entries(D.byKind).map(([k, v]) => [k, { ...v, recall: ratio(v.detected, v.cases) }])), missed: D.missed,
+  };
   mkdirSync(path.join(ROOT, 'eval/results'), { recursive: true });
-  writeFileSync(path.join(ROOT, 'eval/results/validation.json'), `${JSON.stringify(result, null, 2)}\n`);
+  const resultsFile = path.join(ROOT, 'eval/results/validation.json');
+  const saved = ONLY_D ? { ...JSON.parse(readFileSync(resultsFile, 'utf8')), D: result.D } : result;
+  writeFileSync(resultsFile, `${JSON.stringify(saved, null, 2)}\n`);
 
   console.log('\nA. Correct play');
   console.log(`   steps checked ${A.steps}, false alarms ${A.falseAlarms.length} (${pct(result.A.falseAlarmRate).trim()})`);
@@ -339,6 +401,9 @@ try {
     console.log(`   caught before compiling: ${pct(c.caughtBeforeCompile).trim()}; missed by both: ${c.missedByBoth}`);
     for (const e of c.excluded) console.log(`   excluded ${e.level}: ${e.reason}`);
   }
+  console.log(`\nD. Other kinds of mistakes: ${result.D.detected}/${result.D.cases} caught (${pct(ratio(result.D.detected, result.D.cases)).trim()})`);
+  for (const [k, v] of Object.entries(result.D.byKind)) console.log(`   ${k.padEnd(20)} ${String(v.detected).padStart(4)}/${String(v.cases).padEnd(4)} recall ${pct(v.recall)}`);
+
   console.log('\nSaved eval/results/validation.json');
 } finally {
   await server.close();
