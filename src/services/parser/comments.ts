@@ -3,6 +3,9 @@
 const COMMENT_MARKER = (index: number) => `__seec_comment_${index}__;`;
 export const COMMENT_MARKER_AT_START = /^__seec_comment_(\d+)__;/;
 
+/** A #define may go on over several lines that end in a backslash. */
+const IN_DIRECTIVE = /(?:^|\n)[ \t]*#(?:[^\n]*\\[ \t\r]*\n)*[^\n]*$/;
+
 /** Text the parser kept as it is may still hold markers: writes them as comments again. */
 export const restoreComments = (text: string, comments: string[]) =>
   text.replace(/__seec_comment_(\d+)__;(?:\n(?=\s*\n))?/g, (_, i) => `/* ${comments[Number(i)]} */`);
@@ -38,7 +41,7 @@ export function markComments(code: string): { code: string; comments: string[] }
     // Nor may the statement still be going on from the line above (int x = a +).
     const goesOn = before === '' && !/(?:^|[;{}):\w>"])$/.test(out.trimEnd());
     const standsAlone = !goesOn && (before === '' || /[;{}]$/.test(before));
-    if (standsAlone && text && !/^#/.test(before)) {
+    if (standsAlone && text && !IN_DIRECTIVE.test(out)) {
       comments.push(text);
       out += `${COMMENT_MARKER(comments.length - 1)}\n`;
     } else {

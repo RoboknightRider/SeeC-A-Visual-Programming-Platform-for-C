@@ -1,23 +1,11 @@
 import React from 'react';
 import { HardDrive, Send, Trash2, Wifi } from 'lucide-react';
 import { cn } from '../../lib/utils';
-import {
-  sendChat, TUTOR_OFFLINE_TEXT, type ChatProgress, type ChatReply, type LearnerContext, type TutorialLevel, type TutorMessage,
-} from '../../services/tutorApi';
+import type { ChatProgress, TutorialLevel } from '../../services/tutorApi';
 import { Markdown } from '../Markdown';
 import { CodeCheckNote, GeneratingIndicator, KnowledgeNote, MARKDOWN_CLASSES, NodeGuideSteps, NoNodeNote, UnsureNote } from './AnswerNotes';
-import { TutorModeBadge, TutorModeSwitch, useTutorStatus } from './TutorMode';
-
-type ChatEntry = TutorMessage & Pick<ChatReply, 'mode' | 'webLookup' | 'codeCheck' | 'codeNote' | 'unsure'>;
-
-/**
- * Each level's tutor chat, kept while the app is open so switching to the Step or Theory tab and
- * back doesn't lose it. A level's chat is dropped when the level is completed, or with the
- * trash button in the Tutor tab.
- */
-const chatHistory = new Map<string, ChatEntry[]>();
-export const clearTutorChat = (levelId: string) => { chatHistory.delete(levelId); };
-export const clearAllTutorChats = () => chatHistory.clear();
+import { TutorModeBadge, TutorModeSwitch } from './TutorMode';
+import type { ChatEntry, TutorChat } from './useTutorChat';
 
 const PROGRESS_LABELS: Partial<Record<ChatProgress['stage'], string>> = { checking: 'Checking the code…', fixing: 'Fixing the code…' };
 
@@ -53,24 +41,9 @@ const Message = React.memo(({ entry }: { entry: ChatEntry }) => (
   </div>
 ));
 
-/** The level's chat with the tutor. Give it `key={level.id}`: every level has its own. */
-export function TutorTab({ level, stepIndex, getContext }: {
-  level: TutorialLevel;
-  stepIndex: number;
-  getContext: () => LearnerContext;
-}) {
-  const [messages, setMessagesState] = React.useState<ChatEntry[]>(() => chatHistory.get(level.id) ?? []);
-  const setMessages = (next: ChatEntry[]) => {
-    if (next.length) chatHistory.set(level.id, next); else chatHistory.delete(level.id);
-    setMessagesState(next);
-  };
+export function TutorTab({ level, chat }: { level: TutorialLevel; chat: TutorChat }) {
+  const { messages, busy, progress, error, note, status, send, clear, clearNote } = chat;
   const [input, setInput] = React.useState('');
-  const [busy, setBusy] = React.useState(false);
-  const [progress, setProgress] = React.useState<ChatProgress | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
-  const [note, setNote] = React.useState<string | null>(null);
-  // Shown when the tab opens, so problems show before the first question.
-  const [status, refreshStatus] = useTutorStatus();
 
   // Follow new text, unless the learner has scrolled up to read.
   const listRef = React.useRef<HTMLDivElement>(null);
@@ -82,42 +55,23 @@ export function TutorTab({ level, stepIndex, getContext }: {
     if (list) followRef.current = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
   };
 
-  const send = async (event: React.FormEvent) => {
+  const submit = (event: React.FormEvent) => {
     event.preventDefault();
     const text = input.trim();
     if (!text || busy) return;
-    const next: ChatEntry[] = [...messages, { role: 'user', content: text }];
     followRef.current = true;
-    setMessages(next);
     setInput('');
-    setBusy(true);
-    setError(null);
-    try {
-      const history: TutorMessage[] = next.map(({ role, content, nodeGuide }) => ({ role, content, nodeGuide }));
-      const { reply, source, mode, webLookup, codeCheck, codeNote, nodeGuide, unsure } = await sendChat({
-        level, stepIndex, messages: history, ...getContext(), onProgress: setProgress,
-      });
-      setMessages([...next, { role: 'assistant', content: reply, mode, webLookup, codeCheck, codeNote, nodeGuide, unsure }]);
-      setNote(source === 'local-ai' ? `${TUTOR_OFFLINE_TEXT}, so the app's own AI answered without SeeC's guides.` : null);
-      // A cloud request that fell back to the local model means the mode just changed.
-      if (mode && status && mode !== status.mode) refreshStatus();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'The tutor could not answer.');
-      refreshStatus();
-    } finally {
-      setBusy(false);
-      setProgress(null);
-    }
+    void send(text);
   };
 
   return (
     <div className="flex h-full flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <TutorModeSwitch onChange={() => setNote(null)} />
+        <TutorModeSwitch onChange={clearNote} />
         {messages.length > 0 && (
           <button
             type="button"
-            onClick={() => { setMessages([]); setError(null); setNote(null); }}
+            onClick={clear}
             disabled={busy}
             title="Delete this chat"
             aria-label="Delete this chat"
@@ -149,7 +103,7 @@ export function TutorTab({ level, stepIndex, getContext }: {
       </div>
       {note && <p className="text-[11px] text-zinc-500">{note}</p>}
       {error && <p role="alert" className="text-[11px] text-amber-400">{error}</p>}
-      <form onSubmit={send} className="flex gap-2">
+      <form onSubmit={submit} className="flex gap-2">
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}

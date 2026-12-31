@@ -28,7 +28,7 @@ export function canvasStepPassed(step: TutorialStep, level: TutorialLevel, flow:
     case 'configure': {
       const fields = requiredFields(step);
       if (!fields.length) return false;
-      const candidates = configureCandidates(step, level, flow);
+      const candidates = configureCandidates(step, flow);
       // Every required field must match, on the same node, and that node must be connected.
       if (hasTargets(fields)) return candidates.filter(n => fieldsMatch(n, fields)).length >= configureCount(step, level);
       // A single field with no target value: any edit to a non-empty value counts.
@@ -56,7 +56,7 @@ export function diagnoseStep(step: TutorialStep, level: TutorialLevel, flow: Flo
     }
     case 'configure': {
       const fields = requiredFields(step);
-      const candidates = configureCandidates(step, level, flow);
+      const candidates = configureCandidates(step, flow);
       const node = nodeStillToSet(step, level, candidates) ?? candidates.at(-1);
       if (!node) return null;
       // A field without a target value only has to be changed.
@@ -81,8 +81,8 @@ export function canvasPayload(step: TutorialStep, level: TutorialLevel, flow: Fl
   switch (step.stepType) {
     case 'configure': {
       const fields = requiredFields(step);
-      const connected = fields.length ? configureCandidates(step, level, flow) : [];
-      const all = fields.length ? configureCandidates(step, level, flow, false) : [];
+      const connected = fields.length ? configureCandidates(step, flow) : [];
+      const all = fields.length ? configureCandidates(step, flow, false) : [];
       // Send the connected node that satisfies the step if there is one, else the best other node,
       // and say whether it's connected: the server fails a floating node even with the right values.
       const node = nodeStillToSet(step, level, connected) || connected.find(n => fieldsMatch(n, fields)) || connected.at(-1)

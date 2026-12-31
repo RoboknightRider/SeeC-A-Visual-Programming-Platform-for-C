@@ -3,17 +3,18 @@
  * program is. The program's own output shares the stream and is separated from it here.
  */
 import { spawn, type ChildProcess } from 'child_process';
-import { StringDecoder } from 'string_decoder';
-import type { DebugFrame, DebugVariable } from '../src/shared/protocol.ts';
+import { INPUT_CALL_RE, type DebugFrame, type DebugVariable } from '../src/shared/protocol.ts';
 import { codeOnly } from '../src/services/cText.ts';
 import { errorText, log } from './log.ts';
 
 export interface DebugSession {
   gdb: ChildProcess;
   sourceLines: string[];
-  /** Program output read but not sent to the client yet (see takeOutput). */
-  stdout: string;
-  stderr: string;
+  /** The start of a line whose end hasn't been read yet. */
+  partial: string;
+  /** Read but not sent to the client yet (see takeOutput): the program's output, and GDB's complaints. */
+  output: string;
+  complaints: string;
   currentLine: number | null;
   /** How many times the program has paused. A step is over when this goes up: comparing line numbers
    *  would miss a step that ends on the line it began on (a one-line loop, recursion). */
@@ -49,8 +50,9 @@ export function startGdb(gdbPath: string, exe: string, source: string): DebugSes
   return {
     gdb: spawn(gdbPath, ['-q', '--interpreter=mi2', exe], { windowsHide: true }),
     sourceLines: source.replace(/\r/g, '').split('\n'),
-    stdout: '',
-    stderr: '',
+    partial: '',
+    output: '',
+    complaints: '',
     currentLine: null,
     pauses: 0,
     stepRefused: false,
@@ -117,17 +119,24 @@ export function stopGdb(session: DebugSession) {
   }
 }
 
-/** The program's output since the last call. */
+/** What came in since the last call. */
 export function takeOutput(session: DebugSession) {
-  const { stdout, stderr } = session;
-  session.stdout = '';
-  session.stderr = '';
-  return { stdout, stderr };
+  const { output, complaints } = session;
+  session.output = '';
+  session.complaints = '';
+  return { output, complaints };
+}
+
+/** Counts a line without its end as output, such as `Enter x: ` while the program waits for the answer. */
+export function releasePartial(session: DebugSession) {
+  if (/^[\d^*=~&@(]/.test(session.partial)) return; // may be the start of a record
+  session.output += session.partial;
+  session.partial = '';
 }
 
 /** Whether the line the program is on reads the keyboard. */
 export const isInputLine = (session: DebugSession, line: number | null) =>
-  /\b(scanf|fscanf|gets|fgets|getchar|getc|fgetc)\b/.test(session.sourceLines[(line ?? 0) - 1] ?? '');
+  INPUT_CALL_RE.test(codeOnly(session.sourceLines[(line ?? 0) - 1] ?? ''));
 
 // ---------------------------------------------------------------------------
 // Reading MI records
@@ -137,32 +146,33 @@ const decodeMiString = (value: string) => value.replace(/\\(.)/g, (_, c: string)
 
 /** How GDB's own records start (*stopped, =thread-created, ^done...). The program's output shares
  *  the stream, and lines such as `*****` or `a=b` belong to it. */
-const RECORD = String.raw`(?:\d*\^(?:done|running|connected|error|exit)\b|\*(?:stopped|running)\b|=[a-z]+-[a-z-]+,)`;
+const RECORD = String.raw`(?:\d*\^(?:done|running|connected|error|exit)\b|\*(?:stopped|running)\b|=(?:thread|library|breakpoint|cmd-param|memory|record|traceframe|tsv)-[a-z-]+,)`;
 const RECORD_AT_START = new RegExp(`^${RECORD}`);
 const RECORD_INSIDE = new RegExp(`${RECORD}|[~&@]"`);
-const PROMPT = '(gdb)';
+const PROMPT = '(gdb) ';
+/** A longer line without an end is output of a loop that prints no newline. */
+const MAX_PARTIAL_CHARS = 65_536;
 
 function readLine(session: DebugSession, line: string, endsWithNewline: boolean) {
   const trimmed = line.trim();
-  if (!trimmed || trimmed === PROMPT) return;
 
   const stream = trimmed.match(/^(~|&|@)"((?:\\.|[^"\\])*)"$/);
   if (stream) {
-    if (stream[1] === '@') session.stdout += decodeMiString(stream[2]);
-    else if (stream[1] === '&') session.stderr += decodeMiString(stream[2]);
+    if (stream[1] === '@') session.output += decodeMiString(stream[2]);
+    else if (stream[1] === '&') session.complaints += decodeMiString(stream[2]);
     return;
   }
 
   // Program output without a newline, then a GDB record on the same line.
   const inside = line.match(RECORD_INSIDE);
   if (inside?.index) {
-    session.stdout += line.slice(0, inside.index);
-    readLine(session, line.slice(inside.index), false);
+    session.output += line.slice(0, inside.index);
+    readLine(session, line.slice(inside.index), endsWithNewline);
     return;
   }
 
   if (!RECORD_AT_START.test(trimmed)) {
-    session.stdout += endsWithNewline ? `${line}\n` : line;
+    session.output += endsWithNewline ? `${line}\n` : line;
   } else if (trimmed.startsWith(`${STEP_TOKEN}^error`)) {
     session.stepRefused = true;
   } else if (/^8\d\^/.test(trimmed)) {
@@ -247,20 +257,13 @@ function readStop(session: DebugSession, record: string) {
   session.pauses++;
 }
 
-/** Returns a function that reads one of GDB's streams, chunk by chunk, into the session. */
-export function miReader(session: DebugSession) {
-  const decoder = new StringDecoder('utf8'); // a character can be split over two chunks
-  let buffer = '';
-  return (chunk: Buffer) => {
-    buffer = (buffer + decoder.write(chunk)).replace(/\r/g, '');
-    for (;;) {
-      const newline = buffer.indexOf('\n');
-      const prompt = buffer.indexOf(PROMPT);
-      if (newline === -1 && prompt === -1) return;
-      const atPrompt = prompt !== -1 && (newline === -1 || prompt < newline);
-      const line = buffer.slice(0, atPrompt ? prompt : newline);
-      buffer = buffer.slice(atPrompt ? prompt + PROMPT.length : newline + 1);
-      readLine(session, line, !atPrompt);
-    }
-  };
+/** Reads the next part of GDB's stdout into the session. */
+export function readGdb(session: DebugSession, text: string) {
+  const lines = (session.partial + text.replace(/\r/g, '')).split('\n');
+  session.partial = lines.pop()!;
+  for (const line of lines) {
+    if (!line.endsWith(PROMPT)) readLine(session, line, true);
+    else if (line !== PROMPT) readLine(session, line.slice(0, -PROMPT.length), false);
+  }
+  if (session.partial.length > MAX_PARTIAL_CHARS) releasePartial(session);
 }

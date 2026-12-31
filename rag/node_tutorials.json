@@ -174,11 +174,12 @@
           "stepId": "printf_configure",
           "stepType": "configure",
           "nodeType": "printf",
-          "instructionText": "Change the Format String to \"Hello SeeC!\\n\" — keep the double quotes.",
+          "instructionText": "Change the Format String to \"Hello SeeC!\\n\". Type the double quotes and the \\n yourself.",
+          "why": "C needs marks to understand your text:\n\"Hello\" = words, in double quotes\n'A' = one letter only, in single quotes\n\\n = new line. Leave it out to stay on the same line\n\\\" = prints a quote mark",
           "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"]",
           "fieldKey": "value",
           "expectedValue": "^\"Hello SeeC!\\\\n\"$",
-          "hint": "Strings in C must be wrapped in double quotes.",
+          "hint": "\\n goes inside the quotes, right after the last word.",
           "xpReward": 10
         },
         {
@@ -348,6 +349,7 @@
           "stepType": "configure",
           "nodeType": "variable",
           "instructionText": "Set its Value to 10. Keep the type as int, since 10 is a whole number.",
+          "why": "The type says what the box can hold:\nint = whole number, like 10\nfloat = decimal number, like 3.5\nchar = one letter in single quotes, like 'A'\nWords need double quotes: \"Rahim\"",
           "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"varType\"]",
           "fieldKey": "value",
           "expectedValue": "^\\s*10\\s*$",
@@ -362,6 +364,7 @@
           "stepType": "configure",
           "nodeType": "printf",
           "instructionText": "In the Printf node, set Format String to \"Score: %d\\n\" and Arguments to score.",
+          "why": "A % code is an empty spot in the text. Arguments holds the value that fills it. Match it to the type:\n%d = int, like 10\n%f = float: 3.5 prints as 3.500000 (%.2f prints 3.50)\n%c = char, like 'A'\n%s = words, like \"Rahim\"",
           "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"params\"]",
           "fieldKey": "params",
           "expectedValue": "^\\s*score\\s*$",
@@ -369,7 +372,7 @@
             "value": "^\\s*\"Score:\\ %d\\\\n\"\\s*$",
             "params": "^\\s*score\\s*$"
           },
-          "hint": "%d is the placeholder for an int.",
+          "hint": "Type the text with %d in Format String. In Arguments, type only the name score, without quotes.",
           "xpReward": 10
         },
         {
@@ -1863,6 +1866,7 @@
           "stepType": "configure",
           "nodeType": "printf",
           "instructionText": "Set the Printf's Format String to \"Hi from greet!\\n\" and clear its Arguments. This is greet's whole job.",
+          "why": "This text has no % spot to fill, so it needs no value and Arguments stays empty.",
           "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"params\"]",
           "fieldKey": "value",
           "expectedValue": "^\\s*\"Hi from greet!\\\\n\"\\s*$",

@@ -30,6 +30,7 @@ import re
 import socket
 import threading
 import time
+from http.client import HTTPException
 from pathlib import Path
 from typing import Any, Callable
 from urllib.error import HTTPError, URLError
@@ -41,16 +42,16 @@ log = logging.getLogger("llm")
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-LLM_BACKEND = os.environ.get("SEEC_LLM_BACKEND", "auto").lower()
-LLM_URL = os.environ.get("SEEC_LLM_URL", "http://127.0.0.1:8080/v1/chat/completions")
-MODEL_PATH = Path(os.environ.get("SEEC_MODEL_PATH", REPO_ROOT / "models" / "seec-tutor.gguf"))
-N_CTX = int(os.environ.get("SEEC_CTX", "2048"))
-GPU_LAYERS = int(os.environ.get("SEEC_GPU_LAYERS", "0"))
+LLM_BACKEND = (env_value("SEEC_LLM_BACKEND") or "auto").lower()
+LLM_URL = env_value("SEEC_LLM_URL") or f"http://127.0.0.1:{env_value('LOCAL_AI_PORT') or 8080}/v1/chat/completions"
+MODEL_PATH = Path(env_value("SEEC_MODEL_PATH") or REPO_ROOT / "models" / "seec-tutor.gguf")
+N_CTX = int(env_value("SEEC_CTX") or "2048")
+GPU_LAYERS = int(env_value("SEEC_GPU_LAYERS") or "0")
 # Only a dead llama-server is given up on: no data at all for this long (not a limit on the answer).
 LOCAL_STALL_TIMEOUT_S = 600
 LOCAL_LOAD_TIMEOUT_S = 180     # and llama-server may take this long to load the model
 
-CLOUD_MODE = os.environ.get("SEEC_CLOUD_AI", "auto").lower()   # auto | off
+CLOUD_MODE = (env_value("SEEC_CLOUD_AI") or "auto").lower()   # auto | off
 CLOUD_MODEL = env_value("SEEC_CLOUD_MODEL") or "gemini-3.5-flash-lite"  # same model as server/aiProviders.ts
 # As little "thinking" as the model allows: it would eat the answer budget and add seconds.
 # Gemini 2.5 takes a token budget; newer models reject that and take a level.
@@ -222,7 +223,7 @@ class ServerBackend:
                         break  # leaving the `with` closes the connection; llama-server stops
             if time.monotonic() > deadline and not cut_off:
                 cut_off = True  # the watchdog ended the stream
-        except (URLError, OSError, ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
+        except (URLError, OSError, HTTPException, ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
             if not text.strip():
                 reason = str(getattr(exc, "reason", exc)) or "no answer"
                 if "timed out" in reason.lower() or time.monotonic() >= deadline:
@@ -440,7 +441,7 @@ class CloudBackend:
             if exc.code == 429:
                 raise self._fail("the online AI service's usage limit is reached for now (HTTP 429)", 300) from exc
             raise self._fail(f"the online AI service had an error (HTTP {exc.code})", 60) from exc
-        except (URLError, OSError, ValueError) as exc:
+        except (URLError, OSError, HTTPException, ValueError) as exc:
             self._reachable = None  # check the connection again next time
             reason = str(getattr(exc, "reason", exc))
             raise self._fail("the online AI service took too long" if "timed out" in reason.lower() else "no internet connection", 30) from exc
@@ -488,7 +489,7 @@ class Tutor:
         elif backend is self.inprocess:
             local_online, reason = self.inprocess.readiness()
         else:
-            local_online = backend.online()
+            local_online = LLM_BACKEND == "auto" or backend.online()  # auto has just checked
             reason = None if local_online else f"no answer from {LLM_URL}"
         cloud_usable = self.cloud.usable()
         if not self.cloud.configured:
@@ -505,27 +506,22 @@ class Tutor:
             "cloud": {"configured": self.cloud.configured, "available": cloud_usable, "model": CLOUD_MODEL, "reason": cloud_reason},
             "local": {"backend": backend.name if backend else None, "online": local_online, "reason": reason,
                       "loaded": self.inprocess.online(), "model": MODEL_PATH.name},
-            # Kept for older frontends:
-            "backend": "gemini" if cloud_usable else backend.name if backend else None,
-            "mode": LLM_BACKEND,
         }
 
-    def ask(self, messages: list[dict[str, str]], max_tokens: int, deadline_s: float,
-            cloud_timeout_s: float, prefer: str = "auto",
+    def ask(self, messages: list[dict[str, str]], max_tokens: int, cloud_timeout_s: float, prefer: str = "auto",
             on_text: OnText | None = None, stop_at: StopAt | None = None,
             tokens: list[Token] | None = None, temperature: float = TEMPERATURE) -> tuple[str, str]:
         """Answers with Gemini when it's usable, else (or if it fails) with the local model.
         prefer="local" (the learner picked Local Offline Mode) always uses the local model;
         prefer="cloud" never does (it raises instead).
         `on_text`, `stop_at`, `tokens` (for is_unsure) and `temperature` apply to the local model
-        only: Gemini answers in one piece, quickly.
+        only: Gemini answers in one piece, quickly. `on_text("")` comes first, once it is this
+        question's turn; raising from on_text stops the answer.
         Returns (text, mode) where mode is "cloud" or "local"."""
-        deadline = time.monotonic() + deadline_s
         cloud_error = None
         if prefer != "local" and self.cloud.usable():
             try:
-                cloud_deadline = min(deadline - 2, time.monotonic() + cloud_timeout_s)  # Online mode keeps its timeout
-                return self.cloud.chat(messages, max_tokens, cloud_deadline), "cloud"
+                return self.cloud.chat(messages, max_tokens, time.monotonic() + cloud_timeout_s), "cloud"
             except LLMUnavailable as exc:
                 cloud_error = exc  # fall through to the local model, same request
         if prefer == "cloud":
@@ -535,34 +531,16 @@ class Tutor:
         if backend is None:
             raise LLMUnavailable(f"{cloud_error}; and no local model is available" if cloud_error else
                                  "no model available (start the app's llama-server or install llama-cpp-python)")
-        # One request at a time: a laptop CPU can't run two generations usefully.
-        # With no deadline, a second question simply waits its turn.
-        acquired = (self._busy.acquire() if not math.isfinite(deadline)
-                    else self._busy.acquire(timeout=max(0.0, deadline - time.monotonic() - 1)))
-        if not acquired:
-            raise LLMUnavailable("the tutor is busy with another question")
-        # The request runs on a worker; with a finite deadline the learner gets an answer (or the
-        # fallback) at the deadline even if a read is still blocked.
-        outcome: dict[str, Any] = {}
-
-        def work() -> None:
+        # One request at a time: a laptop CPU can't run two generations usefully. A second question waits its turn.
+        with self._busy:
+            if on_text:
+                on_text("")
             try:
-                outcome["text"] = backend.chat(fit_to_context(messages, max_tokens), max_tokens, deadline,
-                                               on_text, stop_at, tokens, temperature)
-            except BaseException as exc:  # noqa: BLE001 - handed back to the caller below
-                outcome["error"] = exc
-            finally:
-                self._busy.release()
-
-        worker = threading.Thread(target=work, name="local-llm", daemon=True)
-        worker.start()
-        worker.join(timeout=max(0.0, deadline - time.monotonic()) + 0.3 if math.isfinite(deadline) else None)
-        if "text" in outcome:
-            return outcome["text"], "local"
-        error = outcome.get("error")
-        if isinstance(error, LLMUnavailable) or (error and not isinstance(error, Exception)):
-            raise error  # the second kind comes from on_text: the learner no longer wants the answer
-        raise LLMUnavailable(TOO_SLOW) from error
+                return backend.chat(fit_to_context(messages, max_tokens), max_tokens, math.inf, on_text, stop_at, tokens, temperature), "local"
+            except LLMUnavailable:
+                raise
+            except Exception as exc:
+                raise LLMUnavailable(TOO_SLOW) from exc
 
 
 def fit_to_context(messages: list[dict[str, str]], max_tokens: int) -> list[dict[str, str]]:

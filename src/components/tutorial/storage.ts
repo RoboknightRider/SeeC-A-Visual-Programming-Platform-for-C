@@ -4,7 +4,6 @@ import { readJson, readText, writeJson, writeText } from '../../lib/storage';
 import { getLevel, type TutorialLevel } from '../../services/tutorApi';
 import type { FlowSnapshot } from '../canvas/flowData';
 import type { ProgressStore } from './types';
-import type { Baseline } from './validation';
 
 // ---------------------------------------------------------------------------
 // Progress
@@ -45,14 +44,14 @@ export interface LevelRun {
   furthestStep: number;
 }
 
-export interface SavedSession extends LevelRun {
+interface SavedSession extends LevelRun {
   version: 1;
   /** The canvas as it was: nodes and edges, without React Flow's runtime fields. */
   flow: FlowSnapshot;
   /** The learner's own canvas from before the tutorial, put back on exit. */
   sandbox?: FlowSnapshot;
-  /** Where the current step started, so a drag done before the refresh still counts. */
-  baseline: { typeCounts: Record<string, number>; fieldValues: Record<string, string>; nodeIds?: string[] };
+  /** The canvas when the current step began, so work done before the refresh still counts and Reset step still works. */
+  stepStart?: FlowSnapshot;
   /** The level's step ids when saved: if the steps changed since (a step added), the indexes no longer fit. */
   stepIds?: string[];
 }
@@ -69,16 +68,18 @@ export const slimFlow = (flow: FlowSnapshot): FlowSnapshot => ({
 export function loadSession(): SavedSession | null {
   const saved = readJson(SESSION_KEY);
   const level = saved?.version === 1 ? getLevel(saved.levelId) : undefined;
-  if (!level || !Array.isArray(saved.flow?.nodes) || !Array.isArray(saved.flow?.edges) || !saved.baseline) return null;
+  if (!level || !Array.isArray(saved.flow?.nodes) || !Array.isArray(saved.flow?.edges)) return null;
   if (!level.tutorialSteps[saved.stepIndex]) return null;
   // Saved before the level's steps changed (or by a version that didn't record them): its step
   // index may point at a different step now, so start the level fresh. XP and finished levels are kept.
   if (!Array.isArray(saved.stepIds) || saved.stepIds.join('|') !== stepIdsOf(level).join('|')) return null;
   const furthestStep = Math.max(saved.furthestStep ?? 0, saved.stepIndex);
-  return { ...saved, furthestStep, awardedSteps: saved.awardedSteps ?? [] } as SavedSession;
+  // Missing in a session saved by an older version.
+  const stepStart = Array.isArray(saved.stepStart?.nodes) && Array.isArray(saved.stepStart?.edges) ? saved.stepStart : undefined;
+  return { ...saved, stepStart, furthestStep, awardedSteps: saved.awardedSteps ?? [] } as SavedSession;
 }
 
-export function saveSession(run: LevelRun, flow: FlowSnapshot, baseline: Baseline, sandbox: FlowSnapshot | null) {
+export function saveSession(run: LevelRun, flow: FlowSnapshot, stepStart: FlowSnapshot, sandbox: FlowSnapshot | null) {
   const level = getLevel(run.levelId);
   if (!level) return;
   const session: SavedSession = {
@@ -87,20 +88,10 @@ export function saveSession(run: LevelRun, flow: FlowSnapshot, baseline: Baselin
     stepIds: stepIdsOf(level),
     flow: slimFlow(flow),
     ...(sandbox ? { sandbox: slimFlow(sandbox) } : {}),
-    baseline: {
-      typeCounts: Object.fromEntries(baseline.typeCounts),
-      fieldValues: Object.fromEntries(baseline.fieldValues),
-      ...(baseline.nodeIds ? { nodeIds: [...baseline.nodeIds] } : {}),
-    },
+    stepStart: slimFlow(stepStart),
   };
   writeJson(SESSION_KEY, session);
 }
 
 /** No level is in progress any more. */
 export const clearSession = () => writeJson(SESSION_KEY, null);
-
-export const savedBaseline = ({ baseline }: SavedSession): Baseline => ({
-  typeCounts: new Map(Object.entries(baseline.typeCounts)),
-  fieldValues: new Map(Object.entries(baseline.fieldValues)),
-  nodeIds: Array.isArray(baseline.nodeIds) ? new Set(baseline.nodeIds) : undefined,
-});

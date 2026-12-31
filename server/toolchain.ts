@@ -44,7 +44,7 @@ export function getToolPath(name: Tool): string | null {
   return toolPaths.get(name) ?? null;
 }
 
-export interface CompileResult {
+interface CompileResult {
   ok: boolean;
   /** The compiler's messages, without folder names. */
   output: string;

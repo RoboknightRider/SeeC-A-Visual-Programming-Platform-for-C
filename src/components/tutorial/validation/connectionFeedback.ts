@@ -23,7 +23,8 @@ export function connectionFeedback(connection: Connection, step: TutorialStep, f
   const made = connectionLink(connection, flow);
   if (needed.some(c => sameLink(c, made))) {
     // Several connections needed: say what's left (the step passes once all are made).
-    const left = missingConnections(needed, { ...flow, edges: flow.edges.concat({ id: 'pending', ...connection }) });
+    // The one just made isn't left, also when it still hangs loose.
+    const left = missingConnections(needed, { ...flow, edges: flow.edges.concat({ id: 'pending', ...connection }) }).filter(c => !sameLink(c, made));
     return left.length ? { tone: 'info', text: `Good! Now connect ${left.map(ends).join(' and ')}.` } : null;
   }
   const near = needed.find(c => c.fromNodeType === made.fromNodeType && c.toNodeType === made.toNodeType);

@@ -2,11 +2,11 @@
 import fs from 'fs';
 import type { StepMode } from '../src/shared/protocol.ts';
 import {
-  askVariables, endStep, isInputLine, miReader, runToMain, startGdb, step, takeFrame, takeOutput, type DebugSession,
+  askVariables, endStep, isInputLine, readGdb, releasePartial, runToMain, startGdb, step, takeFrame, takeOutput, type DebugSession,
 } from './gdb.ts';
-import { errorText, log, sanitizeDiagnosticText } from './log.ts';
+import { errorText, log } from './log.ts';
 import { PRELUDE_FLAGS, hideUnbuffer, ignoreClosedStdin, unbufferOutput } from './runner.ts';
-import { beginRequest, requireTool, send, sourceAndExe, stopEverything, type ClientSession } from './session.ts';
+import { beginRequest, requireTool, send, sendPrinted, sourceAndExe, stopEverything, type ClientSession } from './session.ts';
 import { compileC } from './toolchain.ts';
 
 const POLL_MS = 50;
@@ -45,24 +45,29 @@ export async function startDebugging(session: ClientSession, code: string) {
   }
 }
 
+function forwardOutput(session: ClientSession, debug: DebugSession) {
+  const { output, complaints } = takeOutput(debug);
+  sendPrinted(session, output);
+  sendPrinted(session, complaints, true);
+}
+
 function openDebugger(session: ClientSession, debug: DebugSession) {
   session.debug = debug;
   // False once it was stopped or replaced: a late message must not reach a newer session.
   const isCurrent = () => session.debug === debug;
   ignoreClosedStdin(debug.gdb);
 
-  for (const stream of [debug.gdb.stdout, debug.gdb.stderr]) {
-    const read = miReader(debug);
-    stream?.on('data', (chunk: Buffer) => {
-      if (!isCurrent()) return;
-      read(chunk);
-      const { stdout, stderr } = takeOutput(debug);
-      if (stdout) send(session, 'Outputs', stdout);
-      if (stderr) send(session, 'Error', sanitizeDiagnosticText(stderr));
-      const frame = takeFrame(debug);
-      if (frame) send(session, 'Variables', JSON.stringify(frame));
-    });
-  }
+  debug.gdb.stdout?.setEncoding('utf8').on('data', (text: string) => {
+    if (!isCurrent()) return;
+    readGdb(debug, text);
+    forwardOutput(session, debug);
+    const frame = takeFrame(debug);
+    if (frame) send(session, 'Variables', JSON.stringify(frame));
+  });
+  // The program's own stderr: GDB writes its complaints to stdout.
+  debug.gdb.stderr?.setEncoding('utf8').on('data', (text: string) => {
+    if (isCurrent()) sendPrinted(session, text, true);
+  });
 
   const startedAt = Date.now();
   const waitForMain = setInterval(() => {
@@ -110,6 +115,12 @@ export function stepDebugger(session: ClientSession, mode: StepMode) {
   // stopEverything and endStep both end this poll.
   debug.stepPoll = setInterval(() => {
     const line = debug.currentLine;
+    const slow = Date.now() - startedAt > SLOW_STEP_MS;
+    if (slow) {
+      releasePartial(debug);
+      forwardOutput(session, debug);
+      if (session.debug !== debug) return; // it printed too much
+    }
     if (debug.crash) {
       stopEverything(session);
       send(session, 'Error', `The program crashed at line ${line} (${debug.crash}).`);
@@ -120,7 +131,7 @@ export function stepDebugger(session: ClientSession, mode: StepMode) {
     } else if (debug.pauses > pausesBefore || debug.stepRefused) {
       endStep(debug);
       reportLine(session, 'Paused', line);
-    } else if (Date.now() - startedAt > SLOW_STEP_MS && !debug.waitingForInput && !toldStillRunning) {
+    } else if (slow && !debug.waitingForInput && !toldStillRunning) {
       if (isInputLine(debug, line)) {
         debug.waitingForInput = true;
         reportLine(session, 'Waiting for input', line);

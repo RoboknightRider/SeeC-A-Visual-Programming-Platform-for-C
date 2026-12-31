@@ -3,16 +3,16 @@ import { NODE_REGISTRY } from '../components/Nodes';
 import { codeOnly } from './cText';
 
 // Field values are whatever the user typed into the node.
-const readField = (node: Node, key: string): string => (node.data as any)[key] || '';
+const readField = (node: Node, key: string) => String((node.data as Record<string, unknown>)[key] ?? '');
 
 /** Which header declares each library function a SeeC program can call (by node or typed in a field). */
 const LIBRARY_HEADERS: Record<string, string[]> = {
   'stdio.h': ['printf', 'scanf', 'fgets', 'puts', 'putchar', 'getchar', 'sprintf', 'snprintf', 'fprintf'],
   'stdlib.h': ['malloc', 'calloc', 'realloc', 'free', 'rand', 'srand', 'exit', 'abs', 'atoi', 'atof'],
-  'string.h': ['strlen', 'strcpy', 'strncpy', 'strcat', 'strncat', 'strcmp', 'strncmp', 'strchr', 'strstr', 'strcspn', 'memset', 'memcpy'],
-  'math.h': ['sqrt', 'pow', 'ceil', 'floor', 'fabs', 'round', 'sin', 'cos', 'tan', 'log', 'log10', 'exp'],
+  'string.h': ['strlen', 'strcpy', 'strncpy', 'strcat', 'strncat', 'strcmp', 'strncmp', 'strchr', 'strrchr', 'strstr', 'strtok', 'memcmp', 'strcspn', 'memset', 'memcpy'],
+  'math.h': ['sqrt', 'pow', 'ceil', 'floor', 'fabs', 'round', 'sin', 'cos', 'tan', 'log', 'log10', 'exp', 'fmod'],
   'time.h': ['time', 'clock'],
-  'ctype.h': ['toupper', 'tolower', 'isdigit', 'isalpha', 'isspace', 'isupper', 'islower'],
+  'ctype.h': ['toupper', 'tolower', 'isdigit', 'isalpha', 'isspace', 'isupper', 'islower', 'isalnum', 'ispunct'],
 };
 
 /** Marks an #include the generator wrote itself; the parser skips these lines (no Include node). */
@@ -24,8 +24,7 @@ export const isRunnable = (code: string) => Boolean(code.trim()) && !code.includ
 
 /**
  * The #include lines the program needs but doesn't have: `#include <math.h> // added by SeeC for sqrt`.
- * The program's own functions
- * (a Define Func called `pow`) don't count.
+ * The program's own functions (a Define Func called `pow`) don't count.
  */
 function autoIncludes(code: string, ownFunctions: Set<string>): string {
   const included = new Set([...code.matchAll(/#\s*include\s*<([^>]+)>/g)].map(m => m[1].trim()));
@@ -39,13 +38,7 @@ function autoIncludes(code: string, ownFunctions: Set<string>): string {
   return lines;
 }
 
-/**
- * Generates C source code from a set of React Flow nodes and edges.
- *
- * @param nodes Array of React Flow nodes
- * @param edges Array of React Flow edges
- * @returns Generated C code string
- */
+/** The C code of a canvas. */
 export const generateCCode = (nodes: Node[], edges: Edge[]) => generate(nodes, edges);
 
 /** Goes around the code a node wrote, so its lines can be found (see nodeAtLine). */
@@ -124,11 +117,20 @@ function generateProgram(nodes: Node[], edges: Edge[], mark: Mark): string {
   let code = [...ofType('include'), ...ofType('define')].map(n => codeOf(n, 0)).join('');
   if (code) code += '\n';
 
-  // 2. Struct definitions, so globals, functions and main can all use them.
-  for (const struct of ofType('struct')) {
-    visited.add(struct.id);
-    code += codeOf(struct, 0);
-  }
+  // 2. Struct definitions, so globals, functions and main can all use them. One with a member of another
+  // struct's type comes after that struct.
+  const structs = ofType('struct').map(node => {
+    visited.add(node.id);
+    return { name: readField(node, 'varName').trim(), text: codeOf(node, 0) };
+  });
+  const written = new Set<(typeof structs)[number]>();
+  const writeStruct = (struct: (typeof structs)[number]) => {
+    if (written.has(struct)) return;
+    written.add(struct);
+    structs.filter(other => /^\w+$/.test(other.name) && new RegExp(`\\bstruct\\s+${other.name}\\s+\\w`).test(struct.text)).forEach(writeStruct);
+    code += struct.text;
+  };
+  structs.forEach(writeStruct);
 
   // 3. Global declarations: everything chained from a Global Scope node is emitted at file
   // scope, before any function, so both functions and main can use it.

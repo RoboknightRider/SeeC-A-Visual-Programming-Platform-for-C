@@ -35,7 +35,7 @@ export interface TutorialStep {
   xpReward?: number;
 }
 
-export interface LevelField {
+interface LevelField {
   key: string;
   label: string;
   inputType: string;

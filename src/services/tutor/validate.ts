@@ -15,7 +15,7 @@ export interface RunReport {
   explanations: string[];
 }
 
-export interface StepValidation {
+interface StepValidation {
   stepType: StepType;
   passed: boolean;
   message: string;

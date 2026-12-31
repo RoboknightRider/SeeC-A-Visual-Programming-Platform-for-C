@@ -59,6 +59,8 @@ from typing import Any, Iterable
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from rag_pipeline import _blocks
+
 try:
     from bs4 import BeautifulSoup, NavigableString, Tag
 except ImportError:  # scraping is optional
@@ -580,21 +582,7 @@ def clean_theory(markdown: str) -> str:
             out_lines.append(line)
 
     # 2. Clean paragraph by paragraph, keeping code blocks whole.
-    blocks: list[str] = []
-    current: list[str] = []
-    in_code = False
-    for line in out_lines:
-        if line.lstrip().startswith("```"):
-            in_code = not in_code
-        if not line.strip() and not in_code:
-            if current:
-                blocks.append("\n".join(current))
-                current = []
-            continue
-        current.append(line)
-    if current:
-        blocks.append("\n".join(current))
-    blocks = _clean_tables(blocks)
+    blocks = _clean_tables(_blocks("\n".join(out_lines)))
 
     cleaned: list[str] = []
     for i, block in enumerate(blocks):
@@ -787,7 +775,7 @@ def build_document(node: dict[str, Any], theory: Theory, ordered_ids: list[str])
     for n, step in enumerate(steps, 1):
         lines_ = [f"{n}. **{step['stepType'].capitalize()}** — {step['instructionText']}"]
         if step.get("why"):
-            lines_.append(f"   - Why: {step['why']}")
+            lines_.append(f"   - Why: {' '.join(step['why'].split())}")
         if step.get("hint"):
             lines_.append(f"   - Hint: {step['hint']}")
         for c in step.get("connections") or ([step["connection"]] if step.get("connection") else []):

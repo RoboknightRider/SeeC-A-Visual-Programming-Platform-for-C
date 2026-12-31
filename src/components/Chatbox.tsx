@@ -19,6 +19,10 @@ interface ChatboxProps {
   getContext: () => LearnerContext;
   clearInitialError: () => void;
   buildOnCanvas: BuildOnCanvas;
+  /** A question already typed when the chat opens; '' = none. */
+  starter: string;
+  /** A question was sent. */
+  onAsked: () => void;
 }
 
 const DEFAULT_SIZE = { width: 416, height: 448 };
@@ -35,7 +39,7 @@ const PROGRESS_LABELS: Record<ChatProgress['stage'], string> = {
 const headerButtonClass = 'p-1.5 hover:bg-zinc-800 rounded-lg text-zinc-400 hover:text-white transition-colors border border-zinc-800 bg-zinc-950';
 
 export const Chatbox = React.memo(({
-  showChat, setShowChat, initialError, getContext, clearInitialError, buildOnCanvas,
+  showChat, setShowChat, initialError, getContext, clearInitialError, buildOnCanvas, starter, onAsked,
 }: ChatboxProps) => {
   const [messages, setMessages] = useState<Message[]>(loadMessages);
   const [chatInput, setChatInput] = useState('');
@@ -54,6 +58,7 @@ export const Chatbox = React.memo(({
   const followRef = useRef(true);
 
   useEffect(() => saveMessages(messages), [messages]);
+  useEffect(() => { if (showChat) followRef.current = true; }, [showChat]); // opens at the newest message
 
   useEffect(() => {
     if (followRef.current) chatEndRef.current?.scrollIntoView({ behavior: progress ? 'auto' : 'smooth' });
@@ -84,6 +89,7 @@ export const Chatbox = React.memo(({
     followRef.current = true;
     setMessages(asked);
     setIsLoading(true);
+    onAsked();
 
     const controller = new AbortController();
     answerRef.current = controller;
@@ -114,6 +120,12 @@ export const Chatbox = React.memo(({
     setIsLoading(false);
     setProgress(null);
   });
+
+  useEffect(() => {
+    if (!showChat || !starter) return;
+    setChatInput(text => text || starter);
+    return () => setChatInput(text => (text === starter ? '' : text));
+  }, [showChat, starter]);
 
   const submitInput = () => {
     const text = chatInput.trim();
@@ -146,6 +158,7 @@ export const Chatbox = React.memo(({
 
   return (
     <div
+      data-tour="chat-window"
       className={cn(
         "fixed bg-zinc-900 border border-zinc-800 shadow-2xl z-[96] flex flex-col overflow-hidden rounded-xl",
         !isFullscreen && "right-3 bottom-3"

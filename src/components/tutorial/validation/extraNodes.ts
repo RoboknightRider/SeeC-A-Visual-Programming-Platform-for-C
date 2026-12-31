@@ -17,7 +17,7 @@ export function levelNodeAllowance(level: TutorialLevel): Map<string, number> {
   const atLeastOne = (type: string) => { if (!allowed.has(type)) add(type); };
   for (const step of level.tutorialSteps) {
     for (const c of requiredConnections(step)) { atLeastOne(c.fromNodeType); atLeastOne(c.toNodeType); }
-    const types = step.stepType === 'configure' ? configureTypes(step, level) : [];
+    const types = step.stepType === 'configure' ? configureTypes(step) : [];
     if (types.length === 1) atLeastOne(types[0]);
   }
   return allowed;

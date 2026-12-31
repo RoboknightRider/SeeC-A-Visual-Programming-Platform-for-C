@@ -26,7 +26,7 @@ export function readFlow(json: string): (FlowSnapshot & { leftOut: number }) | n
 }
 
 export const projectJson = (flow: FlowSnapshot) =>
-  JSON.stringify({ ...flow, viewport: { x: 0, y: 0, zoom: 1 } }, null, 2);
+  JSON.stringify(flow, null, 2);
 
 /** The selected nodes and the connections between them. */
 export function selectionOf({ nodes, edges }: FlowSnapshot): FlowSnapshot {
@@ -54,15 +54,11 @@ export function duplicateFlow({ nodes, edges }: FlowSnapshot): FlowSnapshot {
 /** Only declarations are valid C at file scope, so a Global Scope chain accepts just these. */
 const GLOBAL_SCOPE_TYPES = new Set(['variable', 'array', 'struct-var', 'comment']);
 
-/** Walks incoming edges up to the start of a chain and returns that node's type. */
-function chainRootType(nodeId: string, { nodes, edges }: FlowSnapshot): string | undefined {
-  const seen = new Set<string>();
-  let id = nodeId;
-  while (!seen.has(id)) {
-    seen.add(id);
-    id = edges.find(edge => edge.target === id)?.source ?? id;
-  }
-  return nodeType(nodes.find(node => node.id === id));
+/** The node and everything that leads to it, up to the start of its chain. */
+function chainUpFrom(nodeId: string, edges: Edge[]): string[] {
+  const chain = new Set<string>();
+  for (let id: string | undefined = nodeId; id !== undefined && !chain.has(id); id = edges.find(edge => edge.target === id)?.source) chain.add(id);
+  return [...chain];
 }
 
 export function canConnect(connection: Edge | Connection, flow: FlowSnapshot): boolean {
@@ -71,7 +67,12 @@ export function canConnect(connection: Edge | Connection, flow: FlowSnapshot): b
   const target = typeById(connection.target);
   if (!source || !target) return false;
 
+  // A wire back to an earlier node would replace the one from Main: the whole chain would drop out of the program.
+  const chain = chainUpFrom(connection.source, flow.edges);
+  if (chain.includes(connection.target)) return false;
+
+  // Else goes on from the If's Next, a Case starts in the Switch's Body.
   const mustFollow = NODE_REGISTRY[target]?.strictPrev;
-  if (mustFollow && connection.targetHandle === 'prev') return mustFollow.includes(source);
-  return chainRootType(connection.source, flow) !== 'globals' || GLOBAL_SCOPE_TYPES.has(target);
+  if (mustFollow) return mustFollow.includes(source) && connection.sourceHandle === (source === 'switch' ? 'body' : 'next');
+  return typeById(chain.at(-1)!) !== 'globals' || GLOBAL_SCOPE_TYPES.has(target);
 }

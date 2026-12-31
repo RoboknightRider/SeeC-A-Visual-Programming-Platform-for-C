@@ -62,4 +62,7 @@ function subscribe(listener: () => void) {
   return () => { listeners.delete(listener); };
 }
 
+/** One setting: the component draws again only when that one changes. */
+export const useSetting = <K extends keyof Settings>(key: K): Settings[K] => useSyncExternalStore(subscribe, () => settings[key]);
+/** All of them, for the Settings dialog. */
 export const useSettings = () => useSyncExternalStore(subscribe, getSettings);

@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-BASE = "http://localhost:8000"
+BASE = "http://127.0.0.1:8000"  # not localhost: Windows tries IPv6 first, which adds about 2 s to each request
 LEVELS = ["printf_node", "variable_node", "if_node", "for_loop_node", "array_node", "malloc_node"]
 QUESTIONS = ["Why do I need a semicolon here?", "What does this node do?", "Why is my output empty?"]
 
@@ -88,7 +88,7 @@ def main() -> int:
     previous = json.loads(out_path.read_text(encoding="utf-8")) if out_path.exists() else {"modes": {}}
     previous["modes"].update(summary)
     previous["generatedAt"] = datetime.now(timezone.utc).isoformat()
-    previous.setdefault("failures", {}).update({k: v for k, v in failures.items()})
+    previous["failures"] = failures
     out_path.write_text(json.dumps(previous, indent=2) + "\n", encoding="utf-8")
 
     for mode, kinds in summary.items():

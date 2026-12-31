@@ -5,13 +5,13 @@
 import { NODE_REGISTRY, type NodeRegistryItem } from '../../components/Nodes';
 import { isBalanced, matchingClose } from './scan';
 
-export interface SyntaxMatch {
+interface SyntaxMatch {
   type: string;
   data: Record<string, string>;
 }
 
 /** A match at the start of longer code. */
-export interface HeaderMatch extends SyntaxMatch {
+interface HeaderMatch extends SyntaxMatch {
   consumed: number;
 }
 
@@ -157,8 +157,8 @@ function buildRegex(template: string, isStart: boolean) {
   
   const keys: string[] = [];
   t = t.replace(/\{\{(.*?)\}\}/g, (_, key) => {
-    keys.push(key);
-    return `__PH${keys.length - 1}__`;
+    if (!keys.includes(key)) keys.push(key);
+    return `__PH${keys.indexOf(key)}__`;
   });
 
   // Normalize spaces around punctuation delimiters so compact forms like if(x){ and }else{ match.
@@ -178,10 +178,17 @@ function buildRegex(template: string, isStart: boolean) {
   
   // 4. Restore placeholders
   //    A field takes quoted text whole, so the comma in printf("Hi, %d\n", x) doesn't end the
-  //    format string. Comments are free text: an apostrophe there opens nothing.
-  const anyText = /^\s*\/[/*]/.test(template) ? '([\\s\\S]+?)'
-    : `((?:"(?:\\\\[\\s\\S]|[^"\\\\])*"|'(?:\\\\[\\s\\S]|[^'\\\\])*'|[^"'])+?)`;
-  regexStr = regexStr.replace(/__PH\d+__/g, () => anyText);
+  //    format string. A type or name takes less, or long code would be tried in every possible split.
+  //    A field that comes back (p = realloc(p, ...)) must have the same text again.
+  const anyText = `((?:"(?:\\\\[\\s\\S]|[^"\\\\])*"|'(?:\\\\[\\s\\S]|[^'\\\\])*'|[^"'])+?)`;
+  const seen = new Set<string>();
+  regexStr = regexStr.replace(/__PH(\d+)__/g, (_, index) => {
+    if (seen.has(index)) return `\\${Number(index) + 1}`;
+    seen.add(index);
+    const key = keys[Number(index)];
+    if (key === 'varType') return '([\\w\\s*]+?)';
+    return key === 'varName' ? anyText.replace(`[^"']`, `[^"'=;{}]`) : anyText;
+  });
 
   // 5. Clean up multiple \s*
   regexStr = regexStr.replace(/(\\s\*)+/g, '\\s*');
@@ -209,7 +216,9 @@ function isValidNodeMatch(type: string, data: Record<string, string>): boolean {
     const value = String(raw || '').trim();
     if (!value) return false;
     // `grid[1][2]` must not give the index `1][2`, nor `f(a); g(b)` the argument `a); g(b`.
-    if (type !== 'comment' && !isBalanced(value)) return false;
+    if (!isBalanced(value)) return false;
+    // `x == 3;` and `x <= 3;` are not assignments.
+    if ((key === 'value' && value.startsWith('=')) || (key === 'varName' && /[<>!]$/.test(value))) return false;
 
     if (key.toLowerCase().includes('params') && !isLikelyParameterList(value)) {
       return false;

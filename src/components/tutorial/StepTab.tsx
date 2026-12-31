@@ -41,7 +41,7 @@ function StepContext({ level, step, stepIndex }: { level: TutorialLevel; step: T
       {step.why && (
         <p>
           <span className="font-semibold text-emerald-400">{step.stepType === 'configure' ? 'How it works: ' : 'Why this step? '}</span>
-          <span className="text-zinc-300">{step.why}</span>
+          <span className="whitespace-pre-line text-zinc-300">{step.why}</span>
         </p>
       )}
     </div>
@@ -54,7 +54,7 @@ const FEEDBACK_CLASS = {
   info: 'bg-zinc-800 text-zinc-300',
 };
 
-const FeedbackLine = ({ feedback }: { feedback: NonNullable<Feedback> }) => (
+export const FeedbackLine = ({ feedback }: { feedback: NonNullable<Feedback> }) => (
   <p role="status" className={cn('rounded-md px-2 py-1.5 text-[11px]', FEEDBACK_CLASS[feedback.tone])}>{feedback.text}</p>
 );
 

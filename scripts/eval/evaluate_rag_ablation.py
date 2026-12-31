@@ -123,7 +123,7 @@ def main() -> int:
                      "answer": answer, "error": error, **score(item, answer)}
         print(f"    {seconds:.1f} s, coverage {runs[key]['coverage']:.2f}{' (error: ' + error + ')' if error else ''}", flush=True)
         results.update(updated=datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                       retrieval={k: {kk: vv for kk, vv in v.items() if kk != "_chunks"} for k, v in retrieval.items()},
+                       retrieval={**results.get("retrieval", {}), **{k: {kk: vv for kk, vv in v.items() if kk != "_chunks"} for k, v in retrieval.items()}},
                        local_model=llm.MODEL_PATH.name, online_model=llm.CLOUD_MODEL,
                        rag_chunks=rs.RAG_CHUNKS, rag_chunk_chars=rs.RAG_CHUNK_CHARS)
         OUT.parent.mkdir(parents=True, exist_ok=True)

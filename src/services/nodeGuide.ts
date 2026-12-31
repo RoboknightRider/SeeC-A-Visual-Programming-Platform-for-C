@@ -58,7 +58,7 @@ function fieldText(node: Node, problems: string[]): string {
   return parts.join(', ');
 }
 
-export interface NodeSteps {
+interface NodeSteps {
   /** "Printf × 2", in building order. */
   needed: string[];
   /** One line per node: its boxes and its wire. */

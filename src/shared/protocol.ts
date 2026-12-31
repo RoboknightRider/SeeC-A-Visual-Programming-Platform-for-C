@@ -43,4 +43,4 @@ export interface ServerMessage {
 export const PROGRAM_STARTED_STATUS = 'Program started.';
 
 /** A call that reads the keyboard. Group 1 is the function's name. */
-export const INPUT_CALL_RE = /\b(scanf|getchar|fgets|gets|getc|fgetc|getline)\s*\(/;
+export const INPUT_CALL_RE = /\b(scanf|fscanf|getchar|fgets|gets|getc|fgetc|getline)\s*\(/;

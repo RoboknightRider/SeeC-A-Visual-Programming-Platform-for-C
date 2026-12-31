@@ -107,10 +107,6 @@ html[data-theme="light"] [class~="bg-zinc-800/40"] {
   background-color: #e8eeea;
 }
 
-html[data-theme="light"] [class~="bg-zinc-700"] {
-  background-color: #dce4df;
-}
-
 html[data-theme="light"] [class~="bg-blue-700"] {
   background-color: #dbeafe;
   border-color: #93c5fd;
@@ -182,8 +178,7 @@ html[data-theme="light"] [class~="hover:bg-red-950"]:hover {
   background-color: #fee2e2;
 }
 
-html[data-theme="light"] [class~="border-zinc-800"],
-html[data-theme="light"] [class~="border-zinc-800/50"] {
+html[data-theme="light"] [class~="border-zinc-800"] {
   border-color: #dce4df;
 }
 
@@ -234,9 +229,10 @@ html[data-theme="light"] .react-flow__background {
   }
 }
 
-.react-flow__node.dragging {
+/* Dragged nodes follow the mouse at once; React Flow marks only the grabbed one, the others selected with it are not. */
+.react-flow__node.dragging,
+.react-flow__nodes:has(> .dragging) > .selected {
   transition: none !important;
-  animation: none !important;
 }
 
 .react-flow__handle {
@@ -255,13 +251,8 @@ html[data-theme="light"] .react-flow__background {
   z-index: 20;
 }
 
-.react-flow__handle:hover + .handle-label,
 .handle-wrapper:hover .handle-label {
   @apply opacity-100;
-}
-
-.react-flow__edge-path {
-  @apply stroke-zinc-700 stroke-2;
 }
 
 .react-flow__controls {
@@ -364,10 +355,7 @@ html[data-theme="light"] .markdown-table th { color: #18211f; background-color: 
 @keyframes seec-tour-answer { 0%, 60% { opacity: 0; } 70%, 100% { opacity: 1; } }
 @keyframes seec-tour-pulse { 0%, 100% { opacity: 0.3; } 25% { opacity: 1; } }
 @keyframes seec-tour-press { 0%, 10%, 30%, 100% { scale: 1; } 20% { scale: 0.85; } }
-@keyframes seec-tour-step { 0%, 28% { transform: translateY(0); } 34%, 61% { transform: translateY(20px); } 67%, 100% { transform: translateY(40px); } }
-@keyframes seec-tour-value-1 { 0%, 30% { opacity: 1; } 34%, 100% { opacity: 0; } }
-@keyframes seec-tour-value-2 { 0%, 30% { opacity: 0; } 34%, 63% { opacity: 1; } 67%, 100% { opacity: 0; } }
-@keyframes seec-tour-value-3 { 0%, 63% { opacity: 0; } 67%, 100% { opacity: 1; } }
+@keyframes seec-tour-move { 0%, 15% { transform: translate(0, 0); } 55%, 100% { transform: translate(95px, 38px); } }
 @media (prefers-reduced-motion: reduce) {
   .seec-tour-scene * { animation-duration: 1ms !important; animation-iteration-count: 1 !important; }
 }

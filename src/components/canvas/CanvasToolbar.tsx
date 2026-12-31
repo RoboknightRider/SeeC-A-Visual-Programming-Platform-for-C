@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, memo } from 'react';
 import { Clipboard, Copy, Layout, Redo2, Trash2, Undo2, X, type LucideIcon } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
@@ -22,7 +22,7 @@ interface CanvasToolbarProps {
   onClear: () => void;
 }
 
-export function CanvasToolbar({ disabled, onLayout, onUndo, onRedo, onCopy, onPaste, onDelete, onClear }: CanvasToolbarProps) {
+export const CanvasToolbar = memo(({ disabled, onLayout, onUndo, onRedo, onCopy, onPaste, onDelete, onClear }: CanvasToolbarProps) => {
   const groups: Tool[][] = [
     [{ title: 'Auto Layout', Icon: Layout, onClick: onLayout }],
     [{ title: 'Undo (Ctrl+Z)', Icon: Undo2, onClick: onUndo }, { title: 'Redo (Ctrl+Y)', Icon: Redo2, onClick: onRedo }],
@@ -56,4 +56,4 @@ export function CanvasToolbar({ disabled, onLayout, onUndo, onRedo, onCopy, onPa
       ))}
     </div>
   );
-}
+});

@@ -8,6 +8,7 @@
 // Ctrl+C (or closing the terminal) stops all of it: Node, Python, llama-server, and any program
 // or compiler still running. If the tutor server can't start, the app keeps running without it.
 // Only the app: `npm run dev:app`. Only the tutor: `npm run tutor-server`.
+import 'dotenv/config';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import net from 'node:net';
@@ -23,11 +24,17 @@ const say = (tint, text) => console.log(color(tint, `[dev] ${text}`));
 const TSX_CLI = path.join(ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs');
 // Node runs each service directly (no npm / cmd.exe layer in between), so every process stays in
 // one tree under this script and a tree kill reaches all of it.
+// The ports server/config.ts reads from .env, with the same defaults.
+const portFrom = (name, fallback) => (Number(process.env[name]) > 0 ? Number(process.env[name]) : fallback);
+const APP_PORT = portFrom('PORT', 3000);
+const TUTOR_PORT = portFrom('SEEC_TUTOR_PORT', 8000);
+const LLAMA_PORT = portFrom('LOCAL_AI_PORT', 8080);
 const services = [
-  { name: 'app', args: [TSX_CLI, 'server.ts'], port: 3000, tint: 36, essential: true },                          // cyan
-  { name: 'tutor', args: [path.join(ROOT, 'scripts', 'run_python.mjs'), 'rag/rag_server.py'], port: 8000, tint: 35, essential: false }, // magenta
+  { name: 'app', args: [TSX_CLI, 'server.ts'], port: APP_PORT, tint: 36, essential: true },                          // cyan
+  { name: 'tutor', args: [path.join(ROOT, 'scripts', 'run_python.mjs'), 'rag/rag_server.py'], port: TUTOR_PORT, tint: 35, essential: false }, // magenta
 ];
-const LLAMA_PORT = 8080;
+/** Freed on shutdown: only ports that were free when this script started, so another program is never stopped. */
+const ownPorts = services.map((s) => s.port);
 const width = Math.max(...services.map((s) => s.name.length));
 
 let shuttingDown = false;
@@ -73,9 +80,8 @@ function killTree(child) {
 }
 
 /**
- * Windows: stops whatever still listens on these ports. They were all free when this script
- * started, so anything on them now was started by it (e.g. a llama-server whose parent exited
- * first on Ctrl+C, leaving it out of the tree).
+ * Windows: stops whatever still listens on these ports (see ownPorts), e.g. a llama-server whose
+ * parent exited first on Ctrl+C, leaving it out of the tree.
  */
 function killPortOwners(ports) {
   const out = spawnSync('netstat', ['-ano', '-p', 'TCP'], { encoding: 'utf8', windowsHide: true }).stdout ?? '';
@@ -100,8 +106,7 @@ async function shutdown(code = 0, reason = 'stopping everything') {
   }
   // Confirm nothing is left listening (the ports are freed a moment after the processes end).
   await new Promise((r) => setTimeout(r, 300));
-  const ports = [...services.map((s) => s.port), LLAMA_PORT];
-  const listening = async () => { const busy = []; for (const port of ports) if (await portInUse(port)) busy.push(port); return busy; };
+  const listening = async () => { const busy = []; for (const port of ownPorts) if (await portInUse(port)) busy.push(port); return busy; };
   let left = await listening();
   if (left.length && isWindows && killPortOwners(left)) {
     await new Promise((r) => setTimeout(r, 500));
@@ -127,7 +132,10 @@ async function main() {
     }
   }
 
-  say(32, 'starting the app + compiler (http://localhost:3000) and the tutor server (http://127.0.0.1:8000). Ctrl+C stops everything.');
+  if (await portInUse(LLAMA_PORT)) say(33, `port ${LLAMA_PORT} is used by another program, so the offline AI can't start.`);
+  else ownPorts.push(LLAMA_PORT);
+
+  say(32, `starting the app + compiler (http://localhost:${APP_PORT}) and the tutor server (http://127.0.0.1:${TUTOR_PORT}). Ctrl+C stops everything.`);
   for (const service of services) {
     const label = color(service.tint, `[${service.name.padEnd(width)}]`);
     const child = spawn(process.execPath, service.args, {

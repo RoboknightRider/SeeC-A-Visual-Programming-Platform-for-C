@@ -17,7 +17,7 @@
  *      `npm run eval:validation -- --only-d` runs A, B and D without GCC and adds D to the saved results.
  *
  * Results go to eval/results/validation.json and are printed as tables.
- * Needs GCC (./gcc, or on PATH) for experiment C (skipped otherwise).
+ * Needs GCC (./gcc, or on PATH) for experiment C.
  */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
@@ -113,6 +113,11 @@ function wrongValueFor(source, current) {
 const GCC = (await server.ssrLoadModule('/server/toolchain.ts')).getToolPath('gcc');
 const ONLY_D = process.argv.includes('--only-d');
 const HAVE_GCC = GCC !== null && !ONLY_D;
+if (!GCC && !ONLY_D) {
+  console.error('GCC not found: experiment C needs it. The saved results were not changed. Without GCC: npm run eval:validation -- --only-d');
+  await server.close();
+  process.exit(1);
+}
 const workDir = mkdtempSync(path.join(tmpdir(), 'seec-eval-'));
 let compiles = 0;
 

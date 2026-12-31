@@ -4,7 +4,7 @@ import { parseCodeToNodes } from '../../../services/codeParser';
 import { draggedTypeOf, requiredConnections, type StepConnection, type TutorialLevel, type TutorialStep } from '../../../services/tutorApi';
 import type { FlowSnapshot } from '../../canvas/flowData';
 import { NODE_REGISTRY } from '../../Nodes';
-import { countLinks, countTypes, fieldValue, hasField, linksOf, nodeLabel, nodesOfType, programNodeIds, typeOf } from './canvasModel';
+import { countLinks, countTypes, fieldValue, hasField, linksOf, nodesOfType, programNodeIds, typeOf } from './canvasModel';
 
 /** The level's starter program: its nodes, how many of each type, and its connections (parsed once per level). */
 interface Starter { flow: FlowSnapshot; counts: Map<string, number>; links: StepConnection[] }
@@ -24,8 +24,8 @@ export function safeRegex(pattern: string | undefined): RegExp | null {
   try { return new RegExp(pattern); } catch { return null; }
 }
 
-/** The canvas when a step began. `nodeIds` is missing in sessions saved by older versions. */
-export interface Baseline { typeCounts: Map<string, number>; fieldValues: Map<string, string>; nodeIds?: Set<string> }
+/** The canvas when a step began. */
+export interface Baseline { typeCounts: Map<string, number>; fieldValues: Map<string, string>; nodeIds: Set<string> }
 
 export function takeBaseline(flow: FlowSnapshot): Baseline {
   const fieldValues = new Map<string, string>();
@@ -39,15 +39,7 @@ export function takeBaseline(flow: FlowSnapshot): Baseline {
  * Nodes placed since the step began. By id, so deleting an older stray node of the same type
  * doesn't undo a drag (with counts, 2 Printfs minus the stray one = the count the step began with).
  */
-export function addedNodes(flow: FlowSnapshot, baseline: Baseline): Node[] {
-  if (baseline.nodeIds) return flow.nodes.filter(n => !baseline.nodeIds!.has(n.id));
-  const seen = new Map<string, number>();
-  return flow.nodes.filter(n => {
-    const type = typeOf(n) ?? '';
-    seen.set(type, (seen.get(type) ?? 0) + 1);
-    return seen.get(type)! > (baseline.typeCounts.get(type) ?? 0);
-  });
-}
+export const addedNodes = (flow: FlowSnapshot, baseline: Baseline) => flow.nodes.filter(n => !baseline.nodeIds.has(n.id));
 
 /** A field a configure step sets; `regex` null = any new value. */
 export interface RequiredField { key: string; regex: RegExp | null }
@@ -85,7 +77,7 @@ export function isManualStep(step: TutorialStep): boolean {
  * doesn't pass it).
  */
 export function configureCount(step: TutorialStep, level: TutorialLevel): number {
-  const signature = (s: TutorialStep) => `${configureTypes(s, level).slice().sort().join(',')}|`
+  const signature = (s: TutorialStep) => `${configureTypes(s)}|`
     + requiredFields(s).map(f => `${f.key}=${f.regex?.source ?? '*'}`).sort().join('&');
   const own = signature(step);
   const index = level.tutorialSteps.indexOf(step);
@@ -100,41 +92,16 @@ export function nodeStillToSet(step: TutorialStep, level: TutorialLevel, candida
   return [...candidates].reverse().find(n => !fieldsMatch(n, fields));
 }
 
-/** Nodes that have every field a configure step is about, the level's own node type first. */
-export function configureCandidates(step: TutorialStep, level: TutorialLevel, flow: FlowSnapshot, connectedOnly = true): Node[] {
-  const keys = requiredFields(step).map(f => f.key);
+/** The nodes a configure step can be about: those of the type it names ("Set the Case's Value" never means the Switch). */
+export function configureCandidates(step: TutorialStep, flow: FlowSnapshot, connectedOnly = true): Node[] {
+  const [type] = configureTypes(step);
+  if (!type || !requiredFields(step).every(f => hasField(type, f.key))) return [];
   const inProgram = connectedOnly ? programNodeIds(flow) : null;
-  const hasAll = (n: Node) => keys.length > 0 && keys.every(key => hasField(typeOf(n), key));
-  // The step names its node: "Set the Case's Value" is about Case nodes only, never the Switch,
-  // although both keep that value in `condition`.
-  if (step.nodeType) {
-    const pool = keys.length ? flow.nodes.filter(n => typeOf(n) === step.nodeType && hasAll(n)) : [];
-    return inProgram ? pool.filter(n => inProgram.has(n.id)) : pool;
-  }
-  // Older data without nodeType: pick the node type first (the level's own type whenever one is on the canvas), THEN require it
-  // to be connected. Filtering by connection first would let a floating Printf fall through to
-  // another connected node that happens to have a `value` field, like Include.
-  // When the level's own node has these fields, the step is about THAT node and nothing else: with
-  // none on the canvas there is no candidate (no Return or Include just because it has a `value`).
-  // Only steps about another node (Printf's fields in the Variable or For level) look at other types.
-  const pool = keys.length && keys.every(key => hasField(level.seecNodeType, key))
-    ? flow.nodes.filter(n => typeOf(n) === level.seecNodeType)
-    : flow.nodes.filter(hasAll);
-  return inProgram ? pool.filter(n => inProgram.has(n.id)) : pool; // a floating node isn't in the program
+  return nodesOfType(flow, type).filter(n => !inProgram || inProgram.has(n.id)); // a floating node isn't in the program
 }
 
-/** Node types a configure step can be about (for the "add one first" message). */
-export function configureTypes(step: TutorialStep, level: TutorialLevel): string[] {
-  const keys = requiredFields(step).map(f => f.key);
-  if (!keys.length) return [];
-  if (step.nodeType) return [step.nodeType];
-  if (keys.every(key => hasField(level.seecNodeType, key))) return [level.seecNodeType];
-  const types = Object.keys(NODE_REGISTRY).filter(type => keys.every(key => hasField(type, key)));
-  // Several node types share these fields (Printf and Scanf both have Format String + Arguments):
-  // name only the one the instruction talks about, when it names one.
-  const named = types.filter(type => new RegExp(`\\b${nodeLabel(type).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(step.instructionText));
-  return named.length ? named : types;
-}
+/** The node type a configure step is about, as a list; export_registry.ts makes sure every such step names one. */
+export const configureTypes = (step: TutorialStep): string[] => (step.nodeType && requiredFields(step).length ? [step.nodeType] : []);
 
 // ---------------------------------------------------------------------------
 // Connect steps
@@ -181,7 +148,7 @@ export function pickTargetNode(step: TutorialStep, level: TutorialLevel, flow: F
   }
   if (requiredFields(step).length) {
     // Highlight the connected node the step is about; a floating one only if nothing is connected yet.
-    return configureCandidates(step, level, flow).at(-1) ?? configureCandidates(step, level, flow, false).at(-1);
+    return configureCandidates(step, flow).at(-1) ?? configureCandidates(step, flow, false).at(-1);
   }
   return newest(level.seecNodeType);
 }

@@ -14,5 +14,4 @@ export * from './tutor/hints';
 export { TutorApiError, isUnreachable } from './tutor/http';
 export * from './tutor/levels';
 export * from './tutor/status';
-export * from './tutor/theory';
 export * from './tutor/validate';

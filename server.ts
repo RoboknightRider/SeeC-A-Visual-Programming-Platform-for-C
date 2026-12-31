@@ -14,7 +14,7 @@ import { log } from './server/log.ts';
 import { registerRoutes } from './server/routes.ts';
 import { closeAllSessions, removeOldSessionFiles } from './server/session.ts';
 import { tutorProxy } from './server/tutorProxy.ts';
-import { startWebSocketServer } from './server/websocket.ts';
+import { isLocalHost, startWebSocketServer } from './server/websocket.ts';
 
 async function serveFrontend(app: express.Express) {
   if (process.env.NODE_ENV !== 'production') {
@@ -46,6 +46,10 @@ function fail(error: unknown) {
 async function start() {
   removeOldSessionFiles();
   const app = express();
+  app.use((req, res, next) => {
+    if (isLocalHost(req.hostname)) next();
+    else res.status(403).send('Open SeeC at localhost.');
+  });
   app.use(tutorProxy);
   // Above the 100kb default so long programs plus chat history are not rejected with 413.
   app.use(express.json({ limit: '1mb' }));

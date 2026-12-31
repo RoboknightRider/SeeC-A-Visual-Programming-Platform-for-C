@@ -6,22 +6,17 @@
  * `useSoundMuted` (useSyncExternalStore), so every toggle on screen stays in step.
  */
 import { useSyncExternalStore } from 'react';
+import { readText, writeText } from '../lib/storage';
 
 const MUTE_KEY = 'seec_sound_muted';
 const listeners = new Set<() => void>();
 
-let muted = readMuted();
+let muted = readText(MUTE_KEY) === '1';
 let ctx: AudioContext | null = null;
-
-function readMuted(): boolean {
-  try { return localStorage.getItem(MUTE_KEY) === '1'; } catch { return false; }
-}
-
-export function isSoundMuted(): boolean { return muted; }
 
 export function setSoundMuted(value: boolean): void {
   muted = value;
-  try { localStorage.setItem(MUTE_KEY, value ? '1' : '0'); } catch { /* storage blocked: keep it for this visit */ }
+  writeText(MUTE_KEY, value ? '1' : '0');
   listeners.forEach(fn => fn());
   if (!value) play('unmute');
 }
@@ -35,7 +30,7 @@ function subscribe(fn: () => void) {
 
 /** The mute state as React state; re-renders when any toggle changes it. */
 export function useSoundMuted(): boolean {
-  return useSyncExternalStore(subscribe, isSoundMuted, () => false);
+  return useSyncExternalStore(subscribe, () => muted);
 }
 
 /** The audio context, made on first use (browsers only allow it after a click or key press). */
@@ -122,7 +117,7 @@ const SOUNDS = {
   unmute: (): Note[] => [{ freq: G5, at: 0, dur: 0.12, type: 'sine', slideTo: C6, gain: 0.12 }],
 } satisfies Record<string, () => Note[]>;
 
-export type SoundName = keyof typeof SOUNDS;
+type SoundName = keyof typeof SOUNDS;
 
 /** Plays a tutorial sound unless muted. Never throws: sound is a bonus, not a requirement. */
 export function play(name: SoundName): void {

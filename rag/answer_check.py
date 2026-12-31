@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from functools import lru_cache
 from typing import Callable, Iterable
 
 import compiler
@@ -74,12 +73,7 @@ def check_code(code: str, node_names: Iterable[str] = ()) -> Check:
         if node:
             return Check(f"`{node[1]}` is a SeeC node, not a C command", f"{node[1]} is a node name, not C code")
         return Check()
-    return _check_program(code)
 
-
-@lru_cache(maxsize=64)  # the same program again costs nothing
-def _check_program(code: str) -> Check:
-    cpp = CPP_RE.search(re.sub(r'"(?:\\.|[^"\\])*"|//[^\n]*', "", code))
     run = compiler.compile_and_run(code, run_timeout=RUN_TIMEOUT_S, run=_can_run(code))
     if run.stage == "compile" and run.exit_code is not None:
         errors = [line for line in run.compile_output.splitlines() if "error:" in line or "undefined reference" in line]

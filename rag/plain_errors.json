@@ -7,7 +7,7 @@
     },
     {
       "pattern": "'(\\w+)' undeclared",
-      "explanation": "'{0}' is used on line {line} but never declared. Add a Variable node for it before it's used."
+      "explanation": "'{0}' on line {line} isn't known. If it is text, put it in double quotes: \"{0}\". If it is a variable, add a Variable node for it before it's used."
     },
     {
       "pattern": "implicit declaration of function '(printf|scanf|puts|getchar|putchar)'",

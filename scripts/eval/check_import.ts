@@ -58,6 +58,6 @@ async function worker() {
   }
 }
 try { await Promise.all(Array.from({ length: Math.max(1, Math.min(3, cpus().length)) }, worker)); }
-finally { rmSync(dir, { recursive: true, force: true }); }
+finally { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }); } // Windows may still be scanning a file
 if (failures.length) { console.error(`${failures.length} of ${entries.length} program(s) changed:\n\n- ${failures.join('\n\n- ')}`); process.exit(1); }
 console.log(`ok: ${entries.length} programs do the same after a trip through nodes`);

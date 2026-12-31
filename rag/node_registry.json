@@ -49,7 +49,7 @@
         "template": "int main() {\n{{body}}\n    return 0;\n}\n",
         "requiredHeaders": [],
         "exampleOutput": "int main() {\n    return 0;\n}\n",
-        "completeProgram": "#include <stdio.h>\n\nint main() {\n    printf(\"Hello World\\n\");\n    return 0;\n}\n"
+        "completeProgram": "#include <stdio.h>\n\nint main() {\n    printf(\"Hello World\");\n    return 0;\n}\n"
       },
       "w3schoolsReference": {
         "contentSelector": "#main",
@@ -140,9 +140,8 @@
           "key": "value",
           "label": "Format String",
           "inputType": "text",
-          "defaultValue": "\"Hello World\\n\"",
-          "fallbackWhenEmpty": "\"\\n\"",
-          "placeholder": "\"%d\"",
+          "defaultValue": "\"Hello World\"",
+          "placeholder": "\"Hello\"",
           "required": true,
           "validationPattern": "^\".*\"$",
           "helpText": "Must be wrapped in double quotes. Use \\n for a new line."
@@ -161,6 +160,10 @@
         "template": "{{indent}}printf({{value}}, {{params}});\n",
         "variants": [
           {
+            "when": "value is empty",
+            "template": "{{indent}}printf({{params}});\n"
+          },
+          {
             "when": "params is empty",
             "template": "{{indent}}printf({{value}});\n"
           }
@@ -168,7 +171,7 @@
         "requiredHeaders": [
           "stdio.h"
         ],
-        "exampleOutput": "printf(\"Hello World\\n\");\n",
+        "exampleOutput": "printf(\"Hello World\");\n",
         "completeProgram": "#include <stdio.h>\n\nint main() {\n    int age = 20;\n    printf(\"Hello World\\n\");\n    printf(\"I am %d years old\\n\", age);\n    return 0;\n}\n"
       },
       "w3schoolsReference": {
@@ -215,11 +218,12 @@
           "stepId": "printf_configure",
           "stepType": "configure",
           "nodeType": "printf",
-          "instructionText": "Change the Format String to \"Hello SeeC!\\n\" — keep the double quotes.",
+          "instructionText": "Change the Format String to \"Hello SeeC!\\n\". Type the double quotes and the \\n yourself.",
+          "why": "C needs marks to understand your text:\n\"Hello\" = words, in double quotes\n'A' = one letter only, in single quotes\n\\n = new line. Leave it out to stay on the same line\n\\\" = prints a quote mark",
           "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"]",
           "fieldKey": "value",
           "expectedValue": "^\"Hello SeeC!\\\\n\"$",
-          "hint": "Strings in C must be wrapped in double quotes.",
+          "hint": "\\n goes inside the quotes, right after the last word.",
           "xpReward": 10
         },
         {
@@ -609,6 +613,7 @@
           "stepType": "configure",
           "nodeType": "variable",
           "instructionText": "Set its Value to 10. Keep the type as int, since 10 is a whole number.",
+          "why": "The type says what the box can hold:\nint = whole number, like 10\nfloat = decimal number, like 3.5\nchar = one letter in single quotes, like 'A'\nWords need double quotes: \"Rahim\"",
           "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"varType\"]",
           "fieldKey": "value",
           "expectedValue": "^\\s*10\\s*$",
@@ -623,6 +628,7 @@
           "stepType": "configure",
           "nodeType": "printf",
           "instructionText": "In the Printf node, set Format String to \"Score: %d\\n\" and Arguments to score.",
+          "why": "A % code is an empty spot in the text. Arguments holds the value that fills it. Match it to the type:\n%d = int, like 10\n%f = float: 3.5 prints as 3.500000 (%.2f prints 3.50)\n%c = char, like 'A'\n%s = words, like \"Rahim\"",
           "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"params\"]",
           "fieldKey": "params",
           "expectedValue": "^\\s*score\\s*$",
@@ -630,7 +636,7 @@
             "value": "^\\s*\"Score:\\ %d\\\\n\"\\s*$",
             "params": "^\\s*score\\s*$"
           },
-          "hint": "%d is the placeholder for an int.",
+          "hint": "Type the text with %d in Format String. In Arguments, type only the name score, without quotes.",
           "xpReward": 10
         },
         {
@@ -1007,7 +1013,6 @@
           "label": "Format String",
           "inputType": "text",
           "defaultValue": "\"%d\"",
-          "fallbackWhenEmpty": "\"%d\"",
           "placeholder": "\"%d\"",
           "required": false
         },
@@ -1022,6 +1027,16 @@
       ],
       "cCodeTemplate": {
         "template": "{{indent}}scanf({{value}}, {{params}});\n",
+        "variants": [
+          {
+            "when": "value is empty",
+            "template": "{{indent}}scanf({{params}});\n"
+          },
+          {
+            "when": "params is empty",
+            "template": "{{indent}}scanf({{value}});\n"
+          }
+        ],
         "requiredHeaders": [
           "stdio.h"
         ],
@@ -1282,7 +1297,7 @@
         "template": "{{indent}}if ({{condition}}) {\n{{body}}\n{{indent}}}\n",
         "requiredHeaders": [],
         "exampleOutput": "if (x > 0) {\n}\n",
-        "completeProgram": "#include <stdio.h>\n\nint main() {\n    if (x > 0) {\n        printf(\"Hello World\\n\");\n    }\n    return 0;\n}\n"
+        "completeProgram": "#include <stdio.h>\n\nint main() {\n    if (x > 0) {\n        printf(\"Hello World\");\n    }\n    return 0;\n}\n"
       },
       "w3schoolsReference": {
         "contentSelector": "#main",
@@ -1443,7 +1458,7 @@
         "template": "{{indent}}else if ({{condition}}) {\n{{body}}\n{{indent}}}\n",
         "requiredHeaders": [],
         "exampleOutput": "else if (x < 0) {\n}\n",
-        "completeProgram": "#include <stdio.h>\n\nint main() {\n    if (x > 0) {\n    } else if (x < 0) {\n        printf(\"Hello World\\n\");\n    }\n    return 0;\n}\n"
+        "completeProgram": "#include <stdio.h>\n\nint main() {\n    if (x > 0) {\n    } else if (x < 0) {\n        printf(\"Hello World\");\n    }\n    return 0;\n}\n"
       },
       "w3schoolsReference": {
         "contentSelector": "#main",
@@ -1670,7 +1685,7 @@
         "template": "{{indent}}else {\n{{body}}\n{{indent}}}\n",
         "requiredHeaders": [],
         "exampleOutput": "else {\n}\n",
-        "completeProgram": "#include <stdio.h>\n\nint main() {\n    if (x > 0) {\n    } else {\n        printf(\"Hello World\\n\");\n    }\n    return 0;\n}\n"
+        "completeProgram": "#include <stdio.h>\n\nint main() {\n    if (x > 0) {\n    } else {\n        printf(\"Hello World\");\n    }\n    return 0;\n}\n"
       },
       "w3schoolsReference": {
         "contentSelector": "#main",
@@ -2200,7 +2215,7 @@
         ],
         "requiredHeaders": [],
         "exampleOutput": "default:\n",
-        "completeProgram": "#include <stdio.h>\n\nint main() {\n    switch (x) {\n    default:\n        printf(\"Hello World\\n\");\n    }\n    return 0;\n}\n"
+        "completeProgram": "#include <stdio.h>\n\nint main() {\n    switch (x) {\n    default:\n        printf(\"Hello World\");\n    }\n    return 0;\n}\n"
       },
       "w3schoolsReference": {
         "contentSelector": "#main",
@@ -2287,7 +2302,7 @@
         "template": "{{indent}}while ({{condition}}) {\n{{body}}\n{{indent}}}\n",
         "requiredHeaders": [],
         "exampleOutput": "while (x < 10) {\n}\n",
-        "completeProgram": "#include <stdio.h>\n\nint main() {\n    while (x < 10) {\n        printf(\"Hello World\\n\");\n    }\n    return 0;\n}\n"
+        "completeProgram": "#include <stdio.h>\n\nint main() {\n    while (x < 10) {\n        printf(\"Hello World\");\n    }\n    return 0;\n}\n"
       },
       "w3schoolsReference": {
         "contentSelector": "#main",
@@ -2433,7 +2448,7 @@
         "template": "{{indent}}do {\n{{body}}\n{{indent}}} while ({{condition}});\n",
         "requiredHeaders": [],
         "exampleOutput": "do {\n} while (x < 10);\n",
-        "completeProgram": "#include <stdio.h>\n\nint main() {\n    do {\n        printf(\"Hello World\\n\");\n    } while (x < 10);\n    return 0;\n}\n"
+        "completeProgram": "#include <stdio.h>\n\nint main() {\n    do {\n        printf(\"Hello World\");\n    } while (x < 10);\n    return 0;\n}\n"
       },
       "w3schoolsReference": {
         "contentSelector": "#main",
@@ -2948,12 +2963,13 @@
           "label": "Value",
           "inputType": "text",
           "defaultValue": "0",
+          "fallbackWhenEmpty": ";",
           "placeholder": "0",
           "required": false
         }
       ],
       "cCodeTemplate": {
-        "template": "{{indent}}{{value}};\n",
+        "template": "{{indent}}{{value}}\n",
         "requiredHeaders": [],
         "exampleOutput": "0;\n",
         "completeProgram": "int main() {\n    0;\n    return 0;\n}\n"
@@ -3518,7 +3534,6 @@
           "label": "Format String",
           "inputType": "text",
           "defaultValue": "\"%d\"",
-          "fallbackWhenEmpty": "\"%d\"",
           "placeholder": "\"%d\"",
           "required": false
         },
@@ -3533,6 +3548,16 @@
       ],
       "cCodeTemplate": {
         "template": "{{indent}}scanf({{value}}, {{params}});\n",
+        "variants": [
+          {
+            "when": "value is empty",
+            "template": "{{indent}}scanf({{params}});\n"
+          },
+          {
+            "when": "params is empty",
+            "template": "{{indent}}scanf({{value}});\n"
+          }
+        ],
         "requiredHeaders": [
           "stdio.h"
         ],
@@ -4028,7 +4053,7 @@
         "template": "{{indent}}struct {{varName}} {\n{{body}}\n{{indent}}};\n\n",
         "requiredHeaders": [],
         "exampleOutput": "struct Point {\n};\n\n",
-        "completeProgram": "#include <stdio.h>\n\nstruct Point {\n    printf(\"Hello World\\n\");\n};\n\nint main() {\n    return 0;\n}\n"
+        "completeProgram": "#include <stdio.h>\n\nstruct Point {\n    printf(\"Hello World\");\n};\n\nint main() {\n    return 0;\n}\n"
       },
       "w3schoolsReference": {
         "contentSelector": "#main",
@@ -4436,7 +4461,7 @@
         "template": "{{indent}}{{varType}} {{varName}}({{params}}) {\n{{body}}\n{{indent}}}\n\n",
         "requiredHeaders": [],
         "exampleOutput": "void myFunc(int a) {\n}\n\n",
-        "completeProgram": "#include <stdio.h>\n\nvoid myFunc(int a) {\n    printf(\"Hello World\\n\");\n}\n\nint main() {\n    return 0;\n}\n"
+        "completeProgram": "#include <stdio.h>\n\nvoid myFunc(int a) {\n    printf(\"Hello World\");\n}\n\nint main() {\n    return 0;\n}\n"
       },
       "w3schoolsReference": {
         "contentSelector": "#main",
@@ -4497,6 +4522,7 @@
           "stepType": "configure",
           "nodeType": "printf",
           "instructionText": "Set the Printf's Format String to \"Hi from greet!\\n\" and clear its Arguments. This is greet's whole job.",
+          "why": "This text has no % spot to fill, so it needs no value and Arguments stays empty.",
           "targetSelector": ".react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"value\"], .react-flow__node[data-id=\"{{nodeId}}\"] [data-field=\"params\"]",
           "fieldKey": "value",
           "expectedValue": "^\\s*\"Hi from greet!\\\\n\"\\s*$",

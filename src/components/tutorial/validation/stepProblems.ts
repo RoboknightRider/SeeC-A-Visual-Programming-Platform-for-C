@@ -23,10 +23,24 @@ function describePattern(pattern: string): string {
   return quoteValue(text);
 }
 
+/** What is wrong with how a C text is written, or null: its quotes, or a missing \n at its end. */
+function textProblem(typed: string, regex: RegExp | null): string | null {
+  const text = typed.trim();
+  const words = text.replace(/^['"]|['"]$/g, '');
+  if (!regex || !words) return null;
+  const quoted = /^".*"$/.test(text);
+  if (!quoted && /^\^(\\s\*)?"/.test(regex.source)) {
+    return text.startsWith("'") ? 'needs double quotes " " (single quotes are for one letter)' : 'needs double quotes " " around the text';
+  }
+  return quoted && regex.test(`"${words}\\n"`) ? 'needs \\n (new line) before the last quote' : null;
+}
+
 /** One line per field without its value: "Format String is "Hi" but should be "Hello"". */
 export const wrongFields = (node: Node, fields: RequiredField[], shouldBe = 'should be') =>
   fields.filter(f => !f.regex?.test(fieldValue(node, f.key))).map(f => {
     const now = fieldValue(node, f.key);
+    const problem = textProblem(now, f.regex);
+    if (problem) return `${fieldLabel(typeOf(node), f.key)} ${problem}: ${describePattern(f.regex?.source ?? '')}`;
     return `${fieldLabel(typeOf(node), f.key)} is ${now.trim() ? quoteValue(now) : 'empty'} but ${shouldBe} ${describePattern(f.regex?.source ?? '')}`;
   });
 
@@ -37,8 +51,8 @@ export const describeRegex = (pattern: string) =>
 export function missingNodeReason(step: TutorialStep, level: TutorialLevel, flow: FlowSnapshot): string | null {
   let types: string[] = [];
   if (step.stepType === 'configure') {
-    if (configureCandidates(step, level, flow, false).length) return null;
-    types = configureTypes(step, level);
+    if (configureCandidates(step, flow, false).length) return null;
+    types = configureTypes(step);
   } else if (step.stepType === 'connect') {
     types = [...new Set(requiredConnections(step).flatMap(c => [c.fromNodeType, c.toNodeType]))].filter(t => !nodesOfType(flow, t).length);
   }
@@ -55,10 +69,10 @@ export function disconnectedReason(step: TutorialStep, level: TutorialLevel, flo
   if (step.stepType === 'configure') {
     const fields = requiredFields(step);
     if (!hasTargets(fields)) return null;
-    const connected = configureCandidates(step, level, flow);
+    const connected = configureCandidates(step, flow);
     if (connected.filter(n => fieldsMatch(n, fields)).length >= configureCount(step, level)) return null;
     // A node with the right values that isn't below Main (one that is connected already counts above).
-    const floating = configureCandidates(step, level, flow, false).find(n => !connected.includes(n) && fieldsMatch(n, fields));
+    const floating = configureCandidates(step, flow, false).find(n => !connected.includes(n) && fieldsMatch(n, fields));
     return floating
       ? `Your ${nodeLabel(typeOf(floating) ?? 'node')} node has the right values, but it isn't connected to Main, so it isn't part of the program. Connect it into the chain below Main.`
       : null;
@@ -95,7 +109,7 @@ interface NodeValues { types: string[]; round: number; fields: RequiredField[] }
  */
 function earlierValues(index: number, level: TutorialLevel): NodeValues[] {
   const all = level.tutorialSteps.map((s, i) => {
-    const types = s.stepType === 'configure' ? configureTypes(s, level) : [];
+    const types = s.stepType === 'configure' ? configureTypes(s) : [];
     return { types, round: draggedBefore(level, i, types), fields: types.length ? requiredFields(s) : [] };
   });
   return level.tutorialSteps.slice(0, index).flatMap((s, i) => {
@@ -166,7 +180,7 @@ function changedEarlierValue(index: number, level: TutorialLevel, flow: FlowSnap
  * type before a new one is dragged in are the learner's to change and are not checked.
  */
 function changedStarterValue(level: TutorialLevel, flow: FlowSnapshot): string | null {
-  const configured = new Set(level.tutorialSteps.flatMap((s, i) => (s.stepType === 'configure' ? configureTypes(s, level) : [])
+  const configured = new Set(level.tutorialSteps.flatMap((s, i) => (s.stepType === 'configure' ? configureTypes(s) : [])
     .filter(t => !draggedBefore(level, i, [t])).flatMap(t => requiredFields(s).map(f => `${t}:${f.key}`))));
   const used = new Set<string>();
   const changed: { start: Node; type: string; keys: string[] }[] = [];
@@ -278,6 +292,6 @@ function lostEarlierWork(index: number, level: TutorialLevel, flow: FlowSnapshot
 export function lostSinceStart(step: TutorialStep, level: TutorialLevel, flow: FlowSnapshot, baseline: Baseline): boolean {
   const types = step.stepType === 'connect'
     ? requiredConnections(step).flatMap(c => [c.fromNodeType, c.toNodeType])
-    : step.stepType === 'configure' ? configureTypes(step, level) : [];
+    : step.stepType === 'configure' ? configureTypes(step) : [];
   return types.some(t => (baseline.typeCounts.get(t) ?? 0) > 0 && !nodesOfType(flow, t).length);
 }

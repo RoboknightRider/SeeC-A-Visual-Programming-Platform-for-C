@@ -88,6 +88,8 @@ function parseBlock(block: string, parentId: string | null, parentHandle: string
   // other statement is a global declaration, chained under a single Global Scope node.
   const isFileScope = parentId === null;
   let globalTailId: string | null = null;
+  /** A typedef, enum... has been read: kept as raw text, in its place. */
+  let ownTypes = false;
 
   const connectToPrevious = (nodeId: string, type: string) => {
     if (isFileScope) {
@@ -148,7 +150,8 @@ function parseBlock(block: string, parentId: string | null, parentHandle: string
       const directive = consumeDirectiveLine(remaining);
       const read = readDirective(directive.text);
       if (read) {
-        state.nodes.push(makeNode(nodeId, read.type, currentY, read.data)); // stands alone
+        if (read.type === 'literal') addNode(nodeId, read.type, read.data); // #include "my.h"
+        else state.nodes.push(makeNode(nodeId, read.type, currentY, read.data)); // stands alone
         currentY += ROW_HEIGHT;
       }
       consume(directive.consumed);
@@ -156,7 +159,11 @@ function parseBlock(block: string, parentId: string | null, parentHandle: string
     }
 
     // 3. Blocks and labels (syntax ending with { or :)
-    const block = matchBlockStart(remaining);
+    const found = matchBlockStart(remaining);
+    // A Struct node stands alone above all code, so it can't be one written inside a function, after a type of
+    // the program's own that it may use, or with variables declared right after its }.
+    const block = found?.type === 'struct' && (!isFileScope || ownTypes
+      || /^\s*[*A-Za-z_][^(;]*;/.test(remaining.slice(consumeBracedBlock(remaining, found.consumed).consumed))) ? null : found;
     if (block) {
       const { type } = block;
       const id = type === 'main' ? 'main' : nodeId;
@@ -207,12 +214,14 @@ function parseBlock(block: string, parentId: string | null, parentHandle: string
     }
 
     const semicolon = findStatementEnd(remaining);
+    if (/^(typedef|enum|union|struct)\b/.test(remaining)) ownTypes = true;
 
-    // 6. A block header no node understands (e.g. an unusual function signature) is kept whole as raw
+    // 6. A bare { block }, or one with a header no node understands (e.g. an unusual function signature), is kept whole as raw
     // text. Scanning to the next `;` instead would cut through its body and lose all code after it.
     const brace = scan(remaining, 0, (ch, _i, depth) => ch === '{' && depth === 1); // not one inside text or (...)
-    if (brace !== -1 && (semicolon === -1 || brace < semicolon) && remaining.slice(0, brace).trimEnd().endsWith(')')
-      && matchingClose(remaining, brace) !== -1) {
+    const close = brace !== -1 && (semicolon === -1 || brace < semicolon) ? matchingClose(remaining, brace) : -1;
+    // Not p = (struct Point){1, 2}; which goes on after its }.
+    if (close !== -1 && /(^|\))$/.test(remaining.slice(0, brace).trimEnd()) && !/^\s*;/.test(remaining.slice(close + 1))) {
       const { consumed } = consumeBracedBlock(remaining, brace + 1);
       addNode(nodeId, 'literal', { value: remaining.slice(0, consumed).trim() });
       currentY += ROW_HEIGHT;
@@ -307,8 +316,7 @@ function consumeDirectiveLine(remaining: string): { text: string, consumed: numb
 /** `#include <...>` goes through the registry syntax; `#define NAME value` and
  *  `#define NAME(args) body` become Define nodes. Other directives return null. */
 function readDirective(rawText: string): { type: string; data: Record<string, unknown> } | null {
-  // Trailing comments on a directive are dropped.
-  const text = rawText.replace(/\s*(\/\/[^\n]*|\/\*.*?\*\/)\s*$/, '').trim();
+  const text = rawText.trim();
   const define = text.match(/^#\s*define\s+([A-Za-z_]\w*(?:\([^)]*\))?)\s*([\s\S]*)$/);
   if (define) return { type: 'define', data: { macroName: define[1], value: define[2].trim() } };
   return /^#\s*include\b/.test(text) ? readStatement(text) : null;
@@ -347,7 +355,7 @@ function lineWithoutSemicolon(remaining: string): { statement: string, consumed:
   const consumed = newline === -1 ? remaining.length : newline + 1;
   const line = remaining.slice(0, consumed).trim();
   // An operator or comma at the break means the statement goes on (int x = a +⏎ b;).
-  const goesOn = /[+\-*/%=<>&|,?:.]$/.test(line) || /^\s*[+\-*/%=<>&|,?:.]/.test(remaining.slice(consumed));
+  const goesOn = /[+\-*/%=<>&|,?:.]$/.test(line) || /^\s*[+\-*/%=<>&|,?:."{[(]/.test(remaining.slice(consumed));
   return findStatementEnd(line) !== -1 || goesOn || !isBalanced(line) ? null : { statement: line, consumed };
 }
 

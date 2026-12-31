@@ -125,16 +125,11 @@ _PLAIN_ERRORS = [
     (rule["pattern"], rule["explanation"])
     for rule in json.loads((Path(__file__).resolve().parent / "plain_errors.json").read_text(encoding="utf-8"))["rules"]
 ]
-_DIAG_RE = re.compile(r"^program\.c:(\d+):\d+: (error|warning): (.*)$", re.M)
-
-
-def explain_compile_errors(output: str, limit: int = 3) -> list[str]:
-    """Plain-language explanations for the first few compiler errors (warnings only if no errors)."""
-    return [text for _line, text, _known in diagnose(output, limit)]
+_DIAG_RE = re.compile(r"^program\.c:(\d+):\d+: (?:fatal )?(error|warning): (.*)$", re.M)
 
 
 def diagnose(output: str, limit: int = 3) -> list[tuple[int, str, bool]]:
-    """(line, explanation, known) per error. `known` is False when it's only GCC's own message."""
+    """(line, explanation, known) for the first few errors (warnings only if there are none). `known` is False when it's only GCC's own message."""
     diagnostics = [(int(m[1]), m[2], m[3]) for m in _DIAG_RE.finditer(output)]
     if not diagnostics and "undefined reference" in output:
         diagnostics = [(0, "error", line) for line in output.splitlines() if "undefined reference" in line]
@@ -161,12 +156,8 @@ def diagnose(output: str, limit: int = 3) -> list[tuple[int, str, bool]]:
 # Finding GCC
 # --------------------------------------------------------------------------- #
 def find_gcc() -> str | None:
-    candidates = [
-        os.environ.get("SEEC_GCC"),
-        str(REPO_ROOT / "gcc" / "bin" / ("gcc.exe" if IS_WINDOWS else "gcc")),
-        shutil.which("gcc"),
-    ]
-    return next((c for c in candidates if c and Path(c).is_file()), None)
+    candidates = [os.environ.get("SEEC_GCC"), str(REPO_ROOT / "gcc" / "bin" / ("gcc.exe" if IS_WINDOWS else "gcc"))]
+    return next((c for c in candidates if c and Path(c).is_file()), None) or shutil.which("gcc")
 
 
 # --------------------------------------------------------------------------- #
@@ -280,8 +271,13 @@ def _run_limited(cmd: list[str], *, cwd: str, env: dict[str, str], stdin: bytes,
     else:
         kwargs["preexec_fn"] = _posix_limits(memory_bytes, int(timeout) + 1, single_process)
 
-    proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                            stderr=subprocess.PIPE, **kwargs)
+    try:
+        proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, **kwargs)
+    except OSError:
+        if job:
+            job.close()
+        raise
     try:
         if job:
             job.adopt_and_resume(proc)
@@ -300,14 +296,17 @@ def _run_limited(cmd: list[str], *, cwd: str, env: dict[str, str], stdin: bytes,
 
         readers = [threading.Thread(target=pump, args=(proc.stdout, "out"), daemon=True),
                    threading.Thread(target=pump, args=(proc.stderr, "err"), daemon=True)]
-        for r in readers:
-            r.start()
-        try:
-            if stdin:
-                proc.stdin.write(stdin)
-            proc.stdin.close()
-        except (BrokenPipeError, OSError):
-            pass  # the program exited without reading its input
+        def feed():
+            try:
+                if stdin:
+                    proc.stdin.write(stdin)
+                proc.stdin.close()
+            except OSError:
+                pass  # the program exited without reading its input
+
+        # On a thread too: writing waits for as long as the program doesn't read, and the time limit must still apply.
+        for t in [*readers, threading.Thread(target=feed, daemon=True)]:
+            t.start()
 
         deadline = time.monotonic() + timeout
         timed_out = False
@@ -436,9 +435,17 @@ def compile_and_run(code: str, stdin: str = "", run_timeout: float = RUN_TIMEOUT
     """`on_stage("compiling")` / `on_stage("running")` report progress (the UI shows it live).
     Every failure carries plain-language `explanations` for a beginner.
     `run=False` only compiles."""
+    try:
+        return _compile_and_run(code, stdin, run_timeout, on_stage or (lambda _s: None), run)
+    except OSError as exc:  # such as an antivirus that blocks the new program
+        return RunResult(False, "unavailable", f"The computer didn't let the program start ({exc.strerror or exc}).", explanations=[
+            "This is not a mistake in your code. An antivirus may have stopped the new program: press Run & check again, "
+            "and if it keeps happening, allow SeeC's folder in the antivirus."])
+
+
+def _compile_and_run(code: str, stdin: str, run_timeout: float, stage: Callable[[str], None], run: bool) -> RunResult:
     started = time.monotonic()
     elapsed = lambda: int((time.monotonic() - started) * 1000)  # noqa: E731
-    stage = on_stage or (lambda _s: None)
 
     refusal = screen_source(code)
     if refusal:
@@ -469,7 +476,7 @@ def compile_and_run(code: str, stdin: str = "", run_timeout: float = RUN_TIMEOUT
             return RunResult(False, "compile", f"Compiling took longer than {COMPILE_TIMEOUT_S} s, so it was stopped.",
                              compile_output, duration_ms=elapsed(), explanations=explain_compile_timeout())
         if compiled.exit_code != 0 or not exe.exists():
-            explanations = explain_compile_errors(compile_output) or [
+            explanations = [text for _line, text, _known in diagnose(compile_output)] or [
                 "GCC reported a problem it couldn't name in plain words. Open Compiler output below and look at "
                 "the first line that says error: it names the line number to check."]
             message = "The program didn't compile. " + explanations[0]

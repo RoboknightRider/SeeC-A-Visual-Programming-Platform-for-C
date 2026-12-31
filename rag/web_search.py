@@ -9,7 +9,7 @@ gives the local model a short, relevant passage from a trusted C reference site 
 
   1. needs_web()   decides whether the lessons already answer the question (most of the time
                    they do, and nothing is sent anywhere); about_c() keeps other topics out.
-  2. search()      goes straight to the W3Schools C page for the topic when there is one
+  2. lookup()      goes straight to the W3Schools C page for the topic when there is one
                    (OUTSIDE_TOPICS, OTHER_TOPICS; a saved page needs no network at all). Otherwise it finds pages on a short list of trusted C sites (TRUSTED_SITES), fetches the
                    best two or three, cuts them into passages and picks the one that matches
                    the question best.
@@ -39,20 +39,19 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from functools import cached_property
+from importlib.util import find_spec
 from pathlib import Path
 from typing import Any, Iterable
 from urllib.parse import quote, unquote, urlparse
 
-try:
-    import requests
-    from bs4 import BeautifulSoup
-except ImportError:  # the tutor still works without them; web search just stays off
-    requests = None  # type: ignore[assignment]
-    BeautifulSoup = None  # type: ignore[assignment]
-
 from rag_pipeline import STOPWORDS, WORD_RE, _cut, env_value
 
 log = logging.getLogger("web_search")
+
+# The tutor works without these two; web search just stays off. They are imported at the first online
+# lookup, because loading them takes a few seconds and most questions never need the web.
+INSTALLED = all(find_spec(module) for module in ("requests", "bs4"))
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 CACHE_DIR = SCRIPT_DIR / "knowledge_base" / "web_cache"
@@ -183,7 +182,7 @@ def about_c(question: str, symbols: Iterable[str] = ()) -> bool:
 
 def mode_allows(local_answers: bool) -> bool:
     """Whether to look things up for this request, given who will answer it."""
-    if MODE == "off" or requests is None:
+    if MODE == "off" or not INSTALLED:
         return False
     return MODE == "always" or local_answers
 
@@ -279,6 +278,7 @@ def split_passages(text: str, limit: int = PASSAGE_CHARS) -> list[str]:
 
 def html_to_text(html: str) -> tuple[str, str]:
     """(title, readable text) of a page: the main content, without menus, ads and scripts."""
+    from bs4 import BeautifulSoup
     soup = BeautifulSoup(html, "html.parser")
     title = (soup.title.get_text(" ", strip=True) if soup.title else "").split(" - ")[0].split(" | ")[0]
     for tag in soup(["script", "style", "noscript", "nav", "header", "footer", "aside", "form", "iframe", "svg", "button"]):
@@ -317,9 +317,13 @@ class WebSearcher:
         self._online_until = 0.0
         self.last_error: str | None = None
         self._evict()  # a smaller CACHE_MAX_PAGES applies to pages saved before
-        self._session = requests.Session() if requests else None
-        if self._session:
-            self._session.headers.update({"User-Agent": USER_AGENT, "Accept-Language": "en"})
+
+    @cached_property
+    def _session(self):
+        import requests
+        session = requests.Session()
+        session.headers.update({"User-Agent": USER_AGENT, "Accept-Language": "en"})
+        return session
 
     # ----- public -----
     def known_symbols(self) -> set[str]:
@@ -339,7 +343,7 @@ class WebSearcher:
         return self._symbols
 
     def available(self) -> bool:
-        return requests is not None and BeautifulSoup is not None and MODE != "off"
+        return INSTALLED and MODE != "off"
 
     def online(self) -> bool:
         """Whether the reference sites can be reached, checked by opening a connection (DNS and
@@ -385,9 +389,6 @@ class WebSearcher:
             "lastError": self.last_error,
         }
 
-    def search(self, question: str, k: int = 1) -> list[WebPassage]:
-        return self.lookup(question, k).passages
-
     def lookup(self, question: str, k: int = 1) -> Lookup:
         """The `k` passages from trusted sites that best match the question, each cut to its most
         relevant SNIPPET_CHARS. Offline (one fast check) it goes straight to the saved pages.
@@ -397,7 +398,6 @@ class WebSearcher:
         q = content_words(question)
         if not q:
             return Lookup("none")
-        deadline = time.monotonic() + TOTAL_BUDGET_S
         # The topic's W3Schools page, when it was saved before: no network, not even a check.
         passages: list[WebPassage] = []
         for url in w3schools_pages(question):
@@ -406,11 +406,13 @@ class WebSearcher:
                 passages += self._passages(saved, from_cache=True)
         online = bool(passages) or self.online()
         if online and not passages:
+            import bs4  # noqa: F401 - loaded before the time budget starts
+            import requests
             try:
-                passages = self._search_online(question, deadline)
+                passages = self._search_online(question, time.monotonic() + TOTAL_BUDGET_S)
             except Exception as exc:  # noqa: BLE001 - any failure means "use the cache"
                 log.info("web search failed, using saved pages: %s", exc)
-                if requests and isinstance(exc, requests.RequestException):
+                if isinstance(exc, requests.RequestException):
                     self._go_offline(f"{type(exc).__name__}: {exc}")
                     online = False
                 else:
@@ -458,8 +460,9 @@ class WebSearcher:
                     errors.append(f"{name}: {type(exc).__name__}")  # its message holds the search words
                     results.append([])
         # Nothing found and a provider couldn't be reached: most likely no internet. Raising makes
-        # search() use the saved pages and stop trying the network for a while.
-        if errors and not any(results) and requests:
+        # lookup() use the saved pages and stop trying the network for a while.
+        if errors and not any(results):
+            import requests
             raise requests.ConnectionError("; ".join(errors)[:300])
         # Take turns between providers, so one page from each comes first.
         urls: list[str] = []
@@ -496,6 +499,7 @@ class WebSearcher:
             if saved:  # an old index is better than none
                 return saved["symbols"]
             raise
+        from bs4 import BeautifulSoup
         symbols: dict[str, str] = {}
         for a in BeautifulSoup(r.text, "html.parser").find_all("a", href=True):
             name, href = a.get_text(strip=True).removesuffix("()"), a["href"]

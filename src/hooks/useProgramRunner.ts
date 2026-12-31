@@ -9,9 +9,10 @@ import { DEBUG_STARTED, RUN_STARTED, type Terminal } from './useTerminal';
 
 export type RunState = 'idle' | 'running' | 'debugging';
 
-const COMPILE_FAILED_RE = /Compilation error|Compiler error|GCC not found/i;
+// From their start: what the program itself prints to stderr arrives as an error too.
+const COMPILE_FAILED_RE = /^(Compilation error|Compiler error|GCC not found)/;
 /** Errors after which nothing is running any more, so the Run and Debug buttons come back. */
-const RUN_ENDED_RE = /Compilation error|Compiler error|Process error|Internal error|Debug error|GDB runtime error|No active debug session running|(GCC|GDB) not found/i;
+const RUN_ENDED_RE = /^(Compilation error:|Debug compilation error:|Compiler error:|Process error:|Internal error:|Debug error:|GDB runtime error:|No active debug session running|(GCC|GDB) not found\.)/;
 /** Statuses that end a run or a debug session. */
 const FINISHED_RE = /process exited with code|Execution stopped by user\.|Debug session stopped\./i;
 /** A running program that reads input and has printed nothing for this long is almost certainly

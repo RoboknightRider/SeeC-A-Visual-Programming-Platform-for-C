@@ -28,7 +28,6 @@ export const config = {
   /** Only this computer by default: the server compiles and runs whatever C it is sent. */
   host: process.env.HOST?.trim() || '127.0.0.1',
   appPort: positiveNumber('PORT', 3000),
-  wsPath: process.env.WS_PATH?.trim() || '/ws',
   /** The Python tutor server (rag/rag_server.py). */
   tutorPort: positiveNumber('SEEC_TUTOR_PORT', 8000),
   localAiPort: positiveNumber('LOCAL_AI_PORT', 8080),

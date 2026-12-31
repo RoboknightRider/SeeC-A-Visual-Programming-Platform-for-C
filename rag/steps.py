@@ -67,7 +67,7 @@ def describe_step(level: dict[str, Any], index: int, step: dict[str, Any]) -> st
     lines = [f"Level: {level['displayName']} (step {index + 1} of {len(level['tutorialSteps'])}, a {step['stepType']} step)",
              f"Instruction: {step['instructionText']}"]
     if step.get("why"):
-        lines.append(f"Why this step: {step['why']}")
+        lines.append(f"Why this step: {' '.join(step['why'].split())}")
     if step.get("nodeType"):
         lines.append(f"Node to edit: {step['nodeType']} (only this node; other nodes may have a field with the same name)")
     for c in required_connections(step):
@@ -142,9 +142,8 @@ def execute_result(step: dict[str, Any], run: compiler.RunResult) -> dict[str, A
     return result
 
 
-def _verdict(step: dict[str, Any], passed: bool, **details: Any) -> dict[str, Any]:
-    return {"stepType": step["stepType"], "passed": passed, **details,
-            "message": "Nice work!" if passed else static_hint(step)}
+def _verdict(step: dict[str, Any], passed: bool) -> dict[str, Any]:
+    return {"stepType": step["stepType"], "passed": passed, "message": "Nice work!" if passed else static_hint(step)}
 
 
 def _sent(value: Any, message: str) -> Any:
@@ -162,14 +161,13 @@ def _field_ok(pattern: str | None, value: str) -> bool:
 
 def _check_configure(step: dict[str, Any], req: ValidateStepRequest) -> dict[str, Any]:
     if req.nodeConnected is False:
-        return {**_verdict(step, False), "notConnected": True,
+        return {**_verdict(step, False),
                 "message": "That node isn't connected to Main, so it isn't part of the program. "
                            "Connect it into the chain below Main, then check again."}
     if step.get("expectedFields"):
         # Every field must match, all on the same node (the frontend sends that node's values).
         values = _sent(req.fieldValues, "this step checks several fields: send 'fieldValues'")
-        wrong = [key for key, pattern in step["expectedFields"].items() if not _field_ok(pattern, values.get(key, ""))]
-        return _verdict(step, not wrong, failedFields=wrong)
+        return _verdict(step, all(_field_ok(pattern, values.get(key, "")) for key, pattern in step["expectedFields"].items()))
     return _verdict(step, _field_ok(step.get("expectedValue"), _sent(req.fieldValue, "configure steps need 'fieldValue'")))
 
 
@@ -177,9 +175,7 @@ def _check_connect(step: dict[str, Any], req: ValidateStepRequest) -> dict[str, 
     needed = required_connections(step)
     edges = _sent(req.edges if needed else None, "connect steps need 'edges'")
     made = {(e.fromType, e.fromHandle, e.toType, e.toHandle) for e in edges}
-    missing = [c for c in needed if (c["fromNodeType"], c["fromHandle"], c["toNodeType"], c["toHandle"]) not in made]
-    return _verdict(step, not missing, missingConnections=[
-        f"{c['fromNodeType']}.{c['fromHandle']} -> {c['toNodeType']}.{c['toHandle']}" for c in missing])
+    return _verdict(step, all((c["fromNodeType"], c["fromHandle"], c["toNodeType"], c["toHandle"]) in made for c in needed))
 
 
 def _check_drag(step: dict[str, Any], req: ValidateStepRequest) -> dict[str, Any]:

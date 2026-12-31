@@ -46,9 +46,3 @@ export function stopLlamaServer() {
   llama?.kill();
   llama = null;
 }
-
-export function llamaStatus() {
-  const executableExists = fs.existsSync(EXECUTABLE);
-  const modelExists = fs.existsSync(MODEL);
-  return { executableExists, modelExists, processRunning: llama !== null, available: executableExists && modelExists };
-}

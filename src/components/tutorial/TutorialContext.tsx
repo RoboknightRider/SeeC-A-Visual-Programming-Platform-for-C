@@ -22,10 +22,11 @@ import { play } from '../../services/sounds';
 import { draggedTypeOf, getLevel, requiredConnections, type RunStage } from '../../services/tutorApi';
 import type { FlowSnapshot } from '../canvas/flowData';
 import { checkError, judgeRun, problemBeforeRun, runError, runStepCheck, showRunInTerminal } from './checkStep';
+import type { ReservedSpace } from '../canvas/useCanvasView';
 import { reserveForCard } from './guideCardSpace';
-import { clearSession, hasSeenWelcome, loadSession, saveSession, savedBaseline, saveWelcomeSeen, slimFlow, type LevelRun } from './storage';
+import { clearSession, hasSeenWelcome, loadSession, saveSession, saveWelcomeSeen, slimFlow, type LevelRun } from './storage';
 import type {
-  CanvasBridge, CheckResult, Feedback, GuideCardRect, RunResult, TerminalBridge, TutorialActions, TutorialFlowActions, TutorialState,
+  CanvasBridge, CheckResult, Feedback, GuideCardRect, RunResult, TerminalBridge, TourCanvas, TutorialActions, TutorialFlowActions, TutorialState,
 } from './types';
 import { useTutorialProgress } from './useTutorialProgress';
 import {
@@ -40,7 +41,12 @@ const BridgeContext = createContext<CanvasBridge | null>(null);
 
 const ADVANCE_DELAY_MS = 700;
 /** On the canvas during Level 0. */
-const TOUR_CODE = '#include <stdio.h>\n\nint main() {\n    printf("Hello from SeeC!\\n");\n    printf("Welcome to C!\\n");\n    return 0;\n}\n';
+const TOUR_CODE: Record<TourCanvas, string> = {
+  empty: '',
+  main: 'int main() {\n}\n',
+  loose: 'int main() {\n    printf("Hello World");\n}\n', // its wire is taken away
+  wired: 'int main() {\n    printf("Hello World");\n}\n',
+};
 const EMPTY_FLOW: FlowSnapshot = { nodes: [], edges: [] };
 
 export function TutorialProvider({ getFlowActions, children }: {
@@ -48,7 +54,7 @@ export function TutorialProvider({ getFlowActions, children }: {
   children: React.ReactNode;
 }) {
   const {
-    levels, progress, totalXp, allCompleted, isUnlocked, lockReason, recordCompleted, recordSkipped, setUnlockAll, completeTour,
+    levels, progress, totalXp, isUnlocked, lockReason, recordCompleted, recordSkipped, setUnlockAll, completeTour,
     resetProgress: clearProgress,
   } = useTutorialProgress();
   /** The level being played; null outside the tutorial. */
@@ -77,9 +83,9 @@ export function TutorialProvider({ getFlowActions, children }: {
     flowRef.current = next;
     setFlow(next);
   };
-  /** The canvas when the current step began: for telling what the learner did since, and for Reset step. */
+  /** The canvas when the current step began: what the learner did since is read from the first, Reset step uses the second. */
   const baselineRef = useRef<Baseline>(takeBaseline(EMPTY_FLOW));
-  const stepStartFlowRef = useRef<FlowSnapshot | null>(null);
+  const stepStartFlowRef = useRef<FlowSnapshot>(EMPTY_FLOW);
   /** The learner's own canvas from before the tutorial. */
   const sandboxRef = useRef<FlowSnapshot | null>(null);
   const guideCardRef = useRef<GuideCardRect | null>(null);
@@ -100,6 +106,14 @@ export function TutorialProvider({ getFlowActions, children }: {
     }
   };
 
+  /** Puts the learner's own canvas back. False (and nothing changes) while a running program locks the canvas. */
+  const restoreOwnCanvas = () => {
+    const own = sandboxRef.current;
+    if (own && !swapCanvas(actions => actions.replaceFlow(own.nodes, own.edges))) return false;
+    sandboxRef.current = null;
+    return true;
+  };
+
   // The same parser built the level's canvas, so its starter nodes match what loadCode placed.
   const allowance = useMemo(() => (activeLevel ? levelNodeAllowance(activeLevel) : null), [activeLevel]);
   /** Extra nodes on `canvas` (none outside a level or once it's complete). */
@@ -115,9 +129,9 @@ export function TutorialProvider({ getFlowActions, children }: {
   useEffect(() => cancelPendingAdvance, []);
 
   /** From here on, only what the learner does next counts for the step. */
-  const markStepStart = () => {
-    baselineRef.current = takeBaseline(flowRef.current);
-    stepStartFlowRef.current = slimFlow(flowRef.current);
+  const markStepStart = (canvas = flowRef.current) => {
+    baselineRef.current = takeBaseline(canvas);
+    stepStartFlowRef.current = slimFlow(canvas);
     setLastCheck(null);
   };
 
@@ -140,7 +154,6 @@ export function TutorialProvider({ getFlowActions, children }: {
       return;
     }
     patchRun({ ...patch, levelComplete: true });
-    setFeedback({ tone: 'success', text: `Level complete! +${patch.earnedXp} XP` });
     play(run.hintsUsed === 0 ? 'perfect' : 'level');
     recordCompleted(activeLevel.id, patch.earnedXp, run.hintsUsed);
   });
@@ -222,14 +235,25 @@ export function TutorialProvider({ getFlowActions, children }: {
     return true;
   });
 
+  const warnRunning = (then: string) => setFeedback({ tone: 'warning', text: `Stop the running program first, then ${then}.` });
+  /** Starts a level from the guide card, which says so when it can't. */
+  const goToLevel = (id: string, action: string) => {
+    if (startLevel(id)) return true;
+    warnRunning(action);
+    return false;
+  };
+
   const exitTutorial = useStableCallback((options?: { restoreCanvas?: boolean }) => {
+    if (options?.restoreCanvas === false) sandboxRef.current = null;
+    else if (!restoreOwnCanvas()) {
+      warnRunning('leave the level');
+      return false;
+    }
     cancelPendingAdvance();
     clearSession();
-    const own = sandboxRef.current;
-    sandboxRef.current = null;
-    if (options?.restoreCanvas !== false && own) swapCanvas(actions => actions.replaceFlow(own.nodes, own.edges));
     setRun(null);
     setFeedback(null);
+    return true;
   });
 
   const closeWelcome = useStableCallback(() => {
@@ -239,7 +263,7 @@ export function TutorialProvider({ getFlowActions, children }: {
 
   const startTour = useStableCallback(() => {
     const ownCanvas = sandboxRef.current ?? getFlowActions()?.getFlow();
-    if (!ownCanvas || !swapCanvas(actions => actions.loadCode(TOUR_CODE))) return false;
+    if (!ownCanvas || !swapCanvas(actions => actions.loadCode(TOUR_CODE.empty))) return false;
     exitTutorial({ restoreCanvas: false });
     sandboxRef.current = slimFlow(ownCanvas);
     setSelectorOpen(false);
@@ -247,48 +271,45 @@ export function TutorialProvider({ getFlowActions, children }: {
     return true;
   });
 
+  const setTourCanvas = useStableCallback((canvas: TourCanvas) => Boolean(swapCanvas(actions => {
+    const loaded = actions.loadCode(TOUR_CODE[canvas]);
+    return loaded && canvas === 'loose' ? actions.replaceFlow(loaded.nodes, []) : loaded;
+  })));
+
   const closeTour = useStableCallback(() => {
-    const own = sandboxRef.current;
-    if (own && !swapCanvas(actions => actions.replaceFlow(own.nodes, own.edges))) return false;
-    sandboxRef.current = null;
+    if (!restoreOwnCanvas()) return false;
     setTourOpen(false);
     return true;
   });
 
   const resetProgress = useStableCallback(() => {
     // The learner's own canvas goes back first: a running program locks it, and leaving anyway would lose it.
-    const own = sandboxRef.current;
-    if (own && !swapCanvas(actions => actions.replaceFlow(own.nodes, own.edges))) return false;
+    if (!restoreOwnCanvas()) return false;
     exitTutorial({ restoreCanvas: false });
     clearProgress();
     saveWelcomeSeen(false);
     setSelectorOpen(false);
+    setTourOpen(false); // the button can be pressed from Level 0 too
     setWelcomeOpen(true);
     return true;
   });
 
   const nextLevel = useStableCallback(() => {
     const next = activeLevel && levels.find(l => l.levelIndex > activeLevel.levelIndex);
-    if (next) startLevel(next.id);
-    else exitTutorial({ restoreCanvas: false });
+    if (next) goToLevel(next.id, 'go to the next level');
   });
 
   const skipLevel = useStableCallback(() => {
     if (!activeLevel) return;
     const next = levels.find(l => l.levelIndex > activeLevel.levelIndex);
-    if (next && !startLevel(next.id)) {
-      setFeedback({ tone: 'warning', text: 'Stop the running program first, then skip the level.' });
-      return;
-    }
+    // From the last level there is nothing to go on to, so the list shows what is left.
+    if (next ? !goToLevel(next.id, 'skip the level') : !exitTutorial()) return;
     recordSkipped(activeLevel.id);
-    if (next) return;
-    // The last level: nothing to go on to, so the list shows what is left.
-    exitTutorial();
-    setSelectorOpen(true);
+    if (!next) setSelectorOpen(true);
   });
 
   const restartLevel = useStableCallback(() => {
-    if (activeLevel) startLevel(activeLevel.id);
+    if (activeLevel) goToLevel(activeLevel.id, 'replay the level');
   });
 
   /** Back one step (from the level-complete screen: back to the last step) to replay or review it. */
@@ -318,13 +339,12 @@ export function TutorialProvider({ getFlowActions, children }: {
 
   /** Back to the canvas as it was when this step began; XP, finished steps and levels are kept. */
   const resetStep = useStableCallback(() => {
-    const start = stepStartFlowRef.current;
-    if (!currentStep || !start || !getFlowActions()) return;
-    const { nodes, edges } = slimFlow(start); // a copy: React Flow gets its own objects
-    const loaded = swapCanvas(actions =>
-      actions.replaceFlow(nodes, edges, { ...reserveForCard(guideCardRef.current), keepPositions: true }));
+    if (!currentStep || !getFlowActions()) return;
+    const { nodes, edges } = slimFlow(stepStartFlowRef.current); // a copy: React Flow gets its own objects
+    // Laid out again: the saved positions can be from before the learner chose the other layout.
+    const loaded = swapCanvas(actions => actions.replaceFlow(nodes, edges, reserveForCard(guideCardRef.current)));
     if (!loaded) {
-      setFeedback({ tone: 'warning', text: 'Stop the running program first, then reset the step.' });
+      warnRunning('reset the step');
       return;
     }
     cancelPendingAdvance();
@@ -396,7 +416,7 @@ export function TutorialProvider({ getFlowActions, children }: {
   const resumedRef = useRef(false); // nothing is saved until a saved session had its chance to load
   const persistSession = useStableCallback(() => {
     if (!resumedRef.current || !run) return;
-    saveSession(run, getFlowActions()?.getFlow() ?? flowRef.current, baselineRef.current, sandboxRef.current);
+    saveSession(run, getFlowActions()?.getFlow() ?? flowRef.current, stepStartFlowRef.current, sandboxRef.current);
   });
 
   // Save shortly after anything changes, and once more as the page unloads (catches node moves).
@@ -418,8 +438,7 @@ export function TutorialProvider({ getFlowActions, children }: {
       { ...reserveForCard(guideCardRef.current), keepPositions: true }));
     if (loaded) {
       const { levelId, stepIndex, levelComplete, earnedXp, hintsUsed, awardedSteps, furthestStep } = session;
-      stepStartFlowRef.current = slimFlow(loaded);
-      baselineRef.current = savedBaseline(session);
+      markStepStart(session.stepStart ?? loaded);
       sandboxRef.current = session.sandbox ?? null;
       setRun({ levelId, stepIndex, levelComplete, earnedXp, hintsUsed, awardedSteps, furthestStep });
       if (!levelComplete) setFeedback({ tone: 'info', text: 'Welcome back! You are where you left off.' });
@@ -439,6 +458,10 @@ export function TutorialProvider({ getFlowActions, children }: {
   }, [resumeSession]);
 
   // ----- what the canvas and the rest of the app call -----
+  const showNodes = useStableCallback((ids: string[], reserved: ReservedSpace = activeLevel ? reserveForCard(guideCardRef.current) : {}) => {
+    getFlowActions()?.focusNodes(ids, reserved);
+  });
+
   const actions = useMemo<TutorialActions>(() => ({
     startLevel,
     exitTutorial,
@@ -457,13 +480,15 @@ export function TutorialProvider({ getFlowActions, children }: {
     resetProgress,
     closeWelcome,
     startTour,
+    setTourCanvas,
     closeTour,
     completeTour,
     reportRunResult,
     reportGuideCardRect: rect => { guideCardRef.current = rect; },
+    showNodes,
     checkStep,
     describeCanvas: () => summariseCanvas(flowRef.current),
-  }), [checkStep, closeTour, closeWelcome, completeTour, continueStep, exitTutorial, nextLevel, nextStep, previousStep, reportRunResult, resetProgress, resetStep, restartLevel, setUnlockAll, skipLevel, startLevel, startTour]);
+  }), [checkStep, closeTour, closeWelcome, completeTour, continueStep, exitTutorial, nextLevel, nextStep, previousStep, reportRunResult, resetProgress, resetStep, restartLevel, setTourCanvas, setUnlockAll, showNodes, skipLevel, startLevel, startTour]);
 
   const handleFlowChange = useStableCallback<Parameters<CanvasBridge['onFlowChange']>, void>((nodes, edges) => {
     updateFlow({ nodes, edges });
@@ -515,7 +540,7 @@ export function TutorialProvider({ getFlowActions, children }: {
         ? requiredConnections(currentStep).flatMap(c => [c.fromNodeType, c.toNodeType]).map(type => nodesOfType(canvas, type).at(-1))
         : [pickTargetNode(currentStep, activeLevel, canvas)];
       const ids = [...new Set(nodes.flatMap(node => (node ? [node.id] : [])))];
-      if (ids.length) getFlowActions()?.focusNodes?.(ids, reserveForCard(guideCardRef.current));
+      if (ids.length) getFlowActions()?.focusNodes(ids, reserveForCard(guideCardRef.current));
     }, 350);
     return () => window.clearTimeout(timer);
   }, [activeLevel, currentStep, getFlowActions]);
@@ -527,7 +552,6 @@ export function TutorialProvider({ getFlowActions, children }: {
     levels,
     progress,
     totalXp,
-    allCompleted,
     activeLevel,
     stepIndex,
     currentStep,
@@ -551,7 +575,7 @@ export function TutorialProvider({ getFlowActions, children }: {
     lastError,
     extraNodeIds,
     extraNodesText,
-  }), [activeLevel, allCompleted, checking, currentStep, earnedXp, extraNodeIds, extraNodesText, feedback, furthestStep, hintsUsed, isUnlocked, lastAction, lastCheck, lastError, levelComplete, levels, lockReason, progress, runStage, selectorOpen, stepIndex, targetSelector, targetWire, totalXp, tourOpen, welcomeOpen]);
+  }), [activeLevel, checking, currentStep, earnedXp, extraNodeIds, extraNodesText, feedback, furthestStep, hintsUsed, isUnlocked, lastAction, lastCheck, lastError, levelComplete, levels, lockReason, progress, runStage, selectorOpen, stepIndex, targetSelector, targetWire, totalXp, tourOpen, welcomeOpen]);
 
   return (
     <ActionsContext.Provider value={actions}>

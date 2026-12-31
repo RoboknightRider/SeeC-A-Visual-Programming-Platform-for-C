@@ -124,6 +124,9 @@ export async function runStepCheck(check: StepCheck): Promise<CheckResult> {
   }
 }
 
+/** The program never started: it wasn't accepted, didn't compile, or there is no compiler. */
+export const neverRan = (run: RunReport) => ['compile', 'policy', 'unavailable'].includes(run.stage);
+
 /** Run & check's failure for the tutor: plain-language explanations first, then the raw output. */
 export function checkError(run: RunReport, passed: boolean, step: TutorialStep): string | null {
   if (!run.ok) {
@@ -137,7 +140,7 @@ export function checkError(run: RunReport, passed: boolean, step: TutorialStep):
  * runtime errors, the exit code). Whether the output is right is said on the guide card.
  */
 export function showRunInTerminal(run: RunReport, terminal: TerminalBridge) {
-  if (run.stage === 'compile' || run.stage === 'policy' || run.stage === 'unavailable') {
+  if (neverRan(run)) {
     terminal.log('Error', run.compile_output || run.message);
     return;
   }

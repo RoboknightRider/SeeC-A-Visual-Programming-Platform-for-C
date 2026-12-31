@@ -2,7 +2,7 @@
 import plainErrors from '../../../rag/plain_errors.json';
 
 const PLAIN_ERRORS = plainErrors.rules.map(r => ({ re: new RegExp(r.pattern), text: r.explanation }));
-const DIAGNOSTIC_RE = /:(\d+):\d+: (error|warning): (.*)$/gm;
+const DIAGNOSTIC_RE = /:(\d+):\d+: (?:fatal )?(error|warning): (.*)$/gm;
 
 /** Plain-language explanations for the first few GCC errors in `output` (warnings only if no errors). */
 export function explainCompilerOutput(output: string, limit = 3): string[] {

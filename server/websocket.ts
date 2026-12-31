@@ -1,18 +1,21 @@
 import type http from 'http';
+import { isIP } from 'net';
 import { WebSocketServer } from 'ws';
 import type { ClientMessage } from '../src/shared/protocol.ts';
-import { config } from './config.ts';
 import { startDebugging, stepDebugger } from './debugger.ts';
 import { errorText, log } from './log.ts';
 import { runProgram, sendInput, stopExecution } from './runner.ts';
 import { closeSession, openSession, type ClientSession } from './session.ts';
+
+/** Any website can point its own name at this computer, so a name other than localhost isn't trusted. */
+export const isLocalHost = (hostname: string) => ['localhost', '[::1]'].includes(hostname) || isIP(hostname) === 4;
 
 /** Browsers let any website open a socket to localhost: only SeeC's own page may run code here. */
 function isOwnPage(origin: string | undefined, host: string | undefined): boolean {
   if (!origin) return true; // not a browser
   try {
     const url = new URL(origin);
-    return url.host === host || ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+    return (url.host === host && isLocalHost(url.hostname)) || ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
   } catch {
     return false;
   }
@@ -36,7 +39,7 @@ function handleMessage(session: ClientSession, { action, data = '' }: ClientMess
 export function startWebSocketServer(server: http.Server): WebSocketServer {
   const wss = new WebSocketServer({
     server,
-    path: config.wsPath,
+    path: '/ws',
     verifyClient: ({ origin, req }: { origin?: string; req: http.IncomingMessage }) => isOwnPage(origin, req.headers.host),
   });
 

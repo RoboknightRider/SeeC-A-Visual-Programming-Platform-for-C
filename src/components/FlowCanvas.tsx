@@ -16,14 +16,13 @@ import {
   Panel,
   useReactFlow,
   ConnectionLineType,
-  useNodesInitialized,
 } from '@xyflow/react';
 import { EyeOff, Map as MapIcon } from 'lucide-react';
 import { useStableCallback } from '../hooks/useStableCallback';
 import { generateCCode, nodeAtLine } from '../services/codeGenerator';
 import { parseCodeToNodes } from '../services/codeParser';
 import { GRID_SIZE, handleSides, layoutCodeLike, snapToGrid } from '../services/flowLayout';
-import { useSettings } from '../services/settings';
+import { useSetting } from '../services/settings';
 import type { DebugFrame } from '../shared/protocol';
 import { CanvasToolbar } from './canvas/CanvasToolbar';
 import { canConnect, duplicateFlow, newId, projectJson, readFlow, selectionOf, type FlowSnapshot } from './canvas/flowData';
@@ -42,6 +41,10 @@ export type FlowCanvasActions = TutorialFlowActions & {
   exportProject: () => string;
   importProject: (json: string) => void;
   importCode: (code: string) => void;
+  /** The nodes that aren't part of the program: nothing leads to them from Main or another root. */
+  looseNodes: () => Node[];
+  /** Marks them "Not connected" until they all are connected or gone. */
+  markLooseNodes: () => void;
 };
 
 interface FlowCanvasProps {
@@ -54,10 +57,13 @@ interface FlowCanvasProps {
 }
 
 const NODE_TYPES = Object.fromEntries(Object.keys(NODE_REGISTRY).map(type => [type, BaseNode]));
+/** The first node a learner adds shouldn't be blown up to fill the canvas. */
+const FIRST_FIT = { maxZoom: 1 };
 const EDGE_STYLE = { strokeWidth: 2, stroke: '#52525b' };
 /** `offset`: how far a wire runs straight out of a port. Under half the layout's gap, or it would double back between neighbours. */
 const EDGE_OPTIONS = { type: 'smoothstep', style: EDGE_STYLE, pathOptions: { offset: 10 } };
 const SNAP_GRID: [number, number] = [GRID_SIZE, GRID_SIZE];
+const NOT_C_CODE = "SeeC couldn't read this as C code, so nothing was changed.";
 const DELETE_KEYS = ['Backspace', 'Delete'];
 /** Marks nodes on the clipboard, so other copied text is never pasted as nodes. */
 const CLIPBOARD_PREFIX = 'seec-flow:';
@@ -67,19 +73,24 @@ const allowDrop = (event: React.DragEvent) => {
   event.dataTransfer.dropEffect = 'move';
 };
 
+const looseIn = (flow: FlowSnapshot) => {
+  const inProgram = programNodeIds(flow);
+  return flow.nodes.filter(node => !inProgram.has(node.id));
+};
+
 export const FlowCanvas = React.memo(({ onCodeChange, onNodesCountChange, editingDisabled, debug, registerActions }: FlowCanvasProps) => {
-  const { screenToFlowPosition, deleteElements, getNodes, getEdges } = useReactFlow();
+  const { screenToFlowPosition, deleteElements, getNodes, getEdges, setViewport } = useReactFlow();
   const view = useCanvasView();
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
-  const { nodeLayout } = useSettings();
+  const nodeLayout = useSetting('nodeLayout');
+  /** Only after the learner asked for it (Run, then Check): a node just added isn't a mistake yet. */
+  const [looseMarked, setLooseMarked] = useState(false);
   const [showMiniMap, setShowMiniMap] = useState(true);
-  const nodesInitialized = useNodesInitialized();
   // Lets the tutorial validate steps; null when no TutorialProvider is mounted.
   const tutorialBridge = useTutorialCanvasBridge();
 
   const isDraggingRef = useRef(false);
-  const hasAutoLayoutedRef = useRef(false);
   const clipboardRef = useRef<string | null>(null);
 
   const getFlow = useCallback((): FlowSnapshot => ({ nodes: getNodes(), edges: getEdges() }), [getNodes, getEdges]);
@@ -105,46 +116,47 @@ export const FlowCanvas = React.memo(({ onCodeChange, onNodesCountChange, editin
   /** Once React Flow has finished the change that is under way. */
   const publishSoon = useCallback((flow?: FlowSnapshot) => { setTimeout(() => publish(flow), 0); }, [publish]);
 
+  const showFlow = useCallback((flow: FlowSnapshot) => {
+    const sides = (node: Node) => `${node.sourcePosition} ${node.targetPosition}`;
+    const before = new Map(getNodes().map(node => [node.id, sides(node)]));
+    // Without its size React Flow measures a node again: its handles are on other sides now, also
+    // those of nodes outside the view.
+    setNodes(flow.nodes.map(node => ((before.get(node.id) ?? sides(node)) === sides(node) ? node : { ...node, measured: undefined })));
+    setEdges([...flow.edges]);
+  }, [getNodes, setEdges, setNodes]);
+
   const applyFlow = useCallback((flow: FlowSnapshot) => {
-    setNodes(flow.nodes);
-    setEdges(flow.edges);
+    showFlow(flow);
     publish(flow);
-  }, [publish, setEdges, setNodes]);
+  }, [publish, showFlow]);
 
   const { record: recordHistory, undo, redo } = useFlowHistory({ nodes, edges }, getFlow, applyFlow);
 
-  // The nodes' own fields report through these events (NodeHelpers.tsx).
-  useEffect(() => {
-    // Once: StrictMode runs effects twice, and by then a restored level may be on its way to the
-    // canvas, so getFlow() would still report the empty one.
-    if (!publishedRef.current) publish();
-    const handleDataChange = () => publish();
-    window.addEventListener('seec-data-change', handleDataChange);
-    window.addEventListener('seec-before-data-change', recordHistory);
-    return () => {
-      window.removeEventListener('seec-data-change', handleDataChange);
-      window.removeEventListener('seec-before-data-change', recordHistory);
-    };
-  }, [recordHistory, publish]);
+  // Once: StrictMode runs effects twice, and by then a restored level may be on its way to the
+  // canvas, so getFlow() would still report the empty one.
+  useEffect(() => { if (!publishedRef.current) publish(); }, [publish]);
 
-  // ----- Changes made on the canvas -----
+  // ----- Changes made on the canvas (typing in a node's field is one too) -----
   const handleNodesChange = useStableCallback((changes: NodeChange[]) => {
     if (editingDisabled) return;
     // 'dimensions' is React Flow measuring a node, not an edit: recording it added empty Undo steps
     // and threw away Redo.
     const isEdit = changes.some(change => !['select', 'position', 'dimensions'].includes(change.type));
-    if (isEdit && !isDraggingRef.current) recordHistory();
+    // A drag was recorded when it began; otherwise a node moves with the arrow keys.
+    const isMove = changes.some(change => change.type === 'position' && change.position);
+    if ((isEdit || isMove) && !isDraggingRef.current) recordHistory();
     tutorialBridge?.onNodesChange(changes);
     onNodesChange(changes);
-    if (changes.some(change => change.type === 'add' || change.type === 'remove')) publish();
+    if (isEdit) publishSoon();
   });
 
   const handleEdgesChange = useStableCallback((changes: EdgeChange[]) => {
     if (editingDisabled) return;
-    if (changes.some(change => change.type !== 'select')) recordHistory();
+    const isEdit = changes.some(change => change.type !== 'select');
+    if (isEdit) recordHistory();
     tutorialBridge?.onEdgesChange(changes);
     onEdgesChange(changes);
-    if (changes.some(change => change.type === 'add' || change.type === 'remove')) publish();
+    if (isEdit) publishSoon();
   });
 
   const handleConnect = useStableCallback((connection: Connection) => {
@@ -170,12 +182,32 @@ export const FlowCanvas = React.memo(({ onCodeChange, onNodesCountChange, editin
 
   const isValidConnection = useCallback((connection: Edge | Connection) => canConnect(connection, getFlow()), [getFlow]);
 
-  /** `at`: where on the screen; the middle of the window when left out. */
+  /** Where a clicked node goes: the middle of the canvas, moved on past any node already there. */
+  const freeSpot = () => {
+    const size = { width: 260, height: 100 }; // about a node's size
+    const gap = 40;
+    const canvas = document.querySelector('[data-tour="canvas"]')?.getBoundingClientRect();
+    const middle = screenToFlowPosition(canvas
+      ? { x: canvas.left + canvas.width / 2, y: canvas.top + canvas.height / 2 }
+      : { x: window.innerWidth / 2, y: window.innerHeight / 2 });
+    const spot = { x: middle.x - size.width / 2, y: middle.y - size.height / 2 };
+    const boxes = getNodes().map(({ position: { x, y }, measured }) => ({
+      left: x, top: y, right: x + (measured?.width ?? size.width), bottom: y + (measured?.height ?? size.height),
+    }));
+    for (;;) {
+      const hit = boxes.find(box => spot.x < box.right && spot.x + size.width > box.left && spot.y < box.bottom && spot.y + size.height > box.top);
+      if (!hit) return spot;
+      if (nodeLayout === 'horizontal') spot.x = hit.right + gap;
+      else spot.y = hit.bottom + gap;
+    }
+  };
+
+  /** `at`: where on the screen; a free spot when left out. */
   const addNode = useStableCallback((type: string, at?: { x: number; y: number }) => {
     const item = NODE_REGISTRY[type];
     if (editingDisabled || !item) return;
     recordHistory();
-    const position = screenToFlowPosition(at ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 });
+    const position = at ? screenToFlowPosition(at) : freeSpot();
     const nextNodes = getNodes().concat({
       id: newId(),
       type,
@@ -203,22 +235,17 @@ export const FlowCanvas = React.memo(({ onCodeChange, onNodesCountChange, editin
     publish();
   }, [publish]);
 
-  const handleDeleted = useCallback(() => publishSoon(), [publishSoon]);
-
   // ----- Toolbar -----
   /** `undoable` false: part of a change that is already in the history. */
   const autoLayout = useStableCallback((options: FlowLoadOptions = {}, undoable = true) => {
     if (editingDisabled) return;
     if (undoable) recordHistory();
-    const before = new Map(getNodes().map(node => [node.id, `${node.sourcePosition} ${node.targetPosition}`]));
     const laidOut = layoutCodeLike(getNodes(), getEdges(), nodeLayout);
-    // Without its size React Flow measures a node again: its handles are on other sides now, also
-    // those of nodes outside the view.
-    const nodes = laidOut.nodes.map(node =>
-      (before.get(node.id) === `${node.sourcePosition} ${node.targetPosition}` ? node : { ...node, measured: undefined }));
-    applyFlow({ nodes, edges: [...laidOut.edges] });
-    view.whenMeasured(nodes.map(node => node.id), () => view.fit(options));
+    showFlow(laidOut); // the program stays the same
+    view.whenMeasured(laidOut.nodes.map(node => node.id), () => view.fit(options));
   });
+
+  const handleLayout = useCallback(() => autoLayout(), [autoLayout]);
 
   // Choosing the other layout in Settings rearranges the canvas (once it's unlocked).
   const shownLayoutRef = useRef(nodeLayout);
@@ -257,12 +284,8 @@ export const FlowCanvas = React.memo(({ onCodeChange, onNodesCountChange, editin
   });
 
   const deleteSelection = useStableCallback(() => {
-    const selectedNodes = getNodes().filter(node => node.selected);
-    const selectedEdges = getEdges().filter(edge => edge.selected);
-    if (editingDisabled || (!selectedNodes.length && !selectedEdges.length)) return;
-    recordHistory();
-    void deleteElements({ nodes: selectedNodes, edges: selectedEdges });
-    publishSoon();
+    if (editingDisabled) return;
+    void deleteElements({ nodes: getNodes().filter(node => node.selected), edges: getEdges().filter(edge => edge.selected) });
   });
 
   const clearCanvas = useStableCallback(() => {
@@ -287,8 +310,6 @@ export const FlowCanvas = React.memo(({ onCodeChange, onNodesCountChange, editin
     const flow = { nodes: newNodes, edges: newEdges };
     recordHistory();
     applyFlow(flow);
-    // We lay out below; without this the first-load auto layout would move the nodes again.
-    hasAutoLayoutedRef.current = true;
     if (newNodes.length) {
       // Wait until React Flow has measured the new nodes: fitView skips unmeasured nodes (so they
       // could end up off-screen) and the layout needs their real sizes.
@@ -296,6 +317,8 @@ export const FlowCanvas = React.memo(({ onCodeChange, onNodesCountChange, editin
         if (options.keepPositions) view.fit(options, 500);
         else autoLayout(options, false); // part of loading: one Undo takes both back
       });
+    } else {
+      void setViewport({ x: 0, y: 0, zoom: 1 });
     }
     return flow;
   });
@@ -315,10 +338,10 @@ export const FlowCanvas = React.memo(({ onCodeChange, onNodesCountChange, editin
     try {
       const flow = parseCodeToNodes(code);
       if (flow.nodes.length) replaceFlow(flow.nodes, flow.edges);
-      else alert('Could not parse the code. Please ensure it is valid C code.');
+      else alert(NOT_C_CODE);
     } catch (error) {
       console.error('Parsing failed:', error);
-      alert('Failed to parse code. Please check the console for details.');
+      alert(NOT_C_CODE);
     }
   });
 
@@ -343,6 +366,8 @@ export const FlowCanvas = React.memo(({ onCodeChange, onNodesCountChange, editin
     exportProject: () => projectJson(getFlow()),
     importProject,
     importCode,
+    looseNodes: () => looseIn(getFlow()),
+    markLooseNodes: () => setLooseMarked(true),
   }), [addNode, getFlow, importCode, importProject, loadCode, replaceFlow, view]);
 
   useEffect(() => {
@@ -350,19 +375,14 @@ export const FlowCanvas = React.memo(({ onCodeChange, onNodesCountChange, editin
     return () => registerActions(null);
   }, [actions, registerActions]);
 
-  useEffect(() => {
-    if (!nodesInitialized || hasAutoLayoutedRef.current || !nodes.length) return;
-    hasAutoLayoutedRef.current = true;
-    autoLayout();
-  }, [nodesInitialized, nodes.length, autoLayout]);
-
   // ----- Marks on nodes -----
   // The same array as long as the same nodes are loose, so dragging a node redraws nothing here.
-  const looseKey = useMemo(() => {
-    const inProgram = programNodeIds({ nodes, edges });
-    return nodes.filter(node => !inProgram.has(node.id)).map(node => node.id).join('\n');
-  }, [nodes, edges]);
+  const looseKey = useMemo(
+    () => (looseMarked ? looseIn({ nodes, edges }).map(node => node.id).join('\n') : ''),
+    [looseMarked, nodes, edges],
+  );
   const looseIds = useMemo(() => (looseKey ? looseKey.split('\n') : []), [looseKey]);
+  useEffect(() => { if (looseMarked && !looseKey) setLooseMarked(false); }, [looseMarked, looseKey]);
 
   const debugCode = debug?.code;
   const debugLine = debug?.line;
@@ -387,18 +407,19 @@ export const FlowCanvas = React.memo(({ onCodeChange, onNodesCountChange, editin
         onEdgesChange={handleEdgesChange}
         onNodeDragStart={handleNodeDragStart}
         onNodeDragStop={handleNodeDragStop}
+        onSelectionDragStart={handleNodeDragStart}
+        onSelectionDragStop={handleNodeDragStop}
         onConnect={handleConnect}
         onEdgeDoubleClick={handleEdgeDoubleClick}
         onDrop={handleDrop}
         onDragOver={allowDrop}
         isValidConnection={isValidConnection}
         nodeTypes={NODE_TYPES}
-        onNodesDelete={handleDeleted}
-        onEdgesDelete={handleDeleted}
         defaultEdgeOptions={EDGE_OPTIONS}
         connectionLineType={ConnectionLineType.SmoothStep}
         connectionLineStyle={EDGE_STYLE}
         fitView
+        fitViewOptions={FIRST_FIT}
         minZoom={0.2} // a long program still fits on the canvas
         snapToGrid={true}
         snapGrid={SNAP_GRID}
@@ -427,7 +448,7 @@ export const FlowCanvas = React.memo(({ onCodeChange, onNodesCountChange, editin
         <Panel position="top-right" className="flex flex-col items-end gap-2">
           <CanvasToolbar
             disabled={editingDisabled}
-            onLayout={() => autoLayout()}
+            onLayout={handleLayout}
             onUndo={undo}
             onRedo={redo}
             onCopy={copySelection}

@@ -30,7 +30,6 @@
     "generate-docs": "npm run export-registry && node scripts/run_python.mjs rag/registry_to_markdown.py"
   },
   "dependencies": {
-    "@google/genai": "^2.9.0",
     "@tailwindcss/vite": "^4.1.14",
     "@types/ws": "^8.5.13",
     "@vitejs/plugin-react": "^5.0.4",

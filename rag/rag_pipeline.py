@@ -61,7 +61,7 @@ KEYWORD_ONLY_STATUS = "keyword search (vector search is off)"
 
 def env_value(name: str) -> str | None:
     """An environment variable, else the same name from the repo's .env (as server.ts loads it).
-    Surrounding quotes are dropped, like createGeminiClient() in server/aiProviders.ts."""
+    Surrounding quotes are dropped, like geminiKey() in server/aiProviders.ts."""
     value = os.environ.get(name)
     env_file = SCRIPT_DIR.parent / ".env"
     if not value and env_file.is_file():
@@ -385,6 +385,7 @@ class Retriever:
         if not self._index_lock.acquire(blocking=False):
             return 0  # another thread is already syncing
         try:
+            import chromadb  # noqa: F401 - before the 80 MB download, which is no use without it
             if not embedding_model_ready():
                 if not self.allow_download:
                     raise RuntimeError("the embedding model isn't downloaded yet; run `npm run index-kb` once while online")
@@ -400,7 +401,7 @@ class Retriever:
             return changed
         except Exception as exc:  # not installed, model missing, corrupt index...
             self._next_retry = time.monotonic() + self.RETRY_AFTER_S
-            reason = ("ChromaDB isn't installed (pip install -r rag/requirements.txt)"
+            reason = ("ChromaDB isn't installed (pip install -r rag/requirements-vector.txt)"
                       if isinstance(exc, ImportError) else str(exc))
             self.mode, self.status = "keyword", f"vector index unavailable: {reason}"
             log.warning("using keyword retrieval (retrying in %d s): %s", self.RETRY_AFTER_S, reason)
@@ -542,24 +543,14 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     if args.build:
-        print("1/3 Embedding model")
-        if embedding_model_ready():
-            print("  already downloaded")
-        else:
-            try:
-                download_embedding_model()
-            except RuntimeError as exc:
-                print(f"  {exc}")
-                sys.exit(1)
-            print("  downloaded and unpacked")
-        print("2/3 Vector index")
-        retriever = Retriever(use_vectors=True, allow_download=False)
+        print("1/2 Embedding model and vector index")
+        retriever = Retriever(use_vectors=True, allow_download=True)
         stats = retriever.refresh(wait=True)
         if retriever.mode != "vector":
             print(f"  failed: {retriever.status}")
             sys.exit(1)
         print(f"  {stats['documents']} documents, {stats['chunks']} chunks ({stats['changed']} re-embedded) in {CHROMA_DIR}")
-        print("3/3 Test search")
+        print("2/2 Test search")
         hits = retriever.retrieve("how do I repeat code five times", None, k=3)
         for h in hits:
             print(f"  {h.score:.2f}  {h.display_name} / {h.section}")

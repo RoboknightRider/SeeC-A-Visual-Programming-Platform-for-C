@@ -94,7 +94,7 @@ The tutor answers hints and chat in one of two ways, and switches by itself:
 | **Online mode** | `GEMINI_API_KEY` is set and the internet is reachable | about 1.5–3 s |
 | **Local Offline Mode** | no key, no internet, or Gemini fails or is slow | depends on free RAM (see below) |
 
-- **Order:** each request tries Gemini first, with 6 s for a hint or 8 s for chat. If that fails
+- **Order:** each request tries Gemini first, with 6 s for a hint or 15 s for chat. If that fails
   (no connection, timeout, quota used up, key rejected), the same request goes to the local model
   without the learner doing anything.
 - **Back-off:** a failing online service is skipped for a while (30 s to 10 min depending on the error), so
@@ -213,7 +213,7 @@ sees "SeeC has no node for ..., but I can teach you the concept", and the AI is 
 theory and code. If SeeC gains a node for one of these, delete its line. `npm run check-node-guide`
 tests both halves.
 
-`npm run check-import` tests the parser these steps depend on: 64 C programs go through SeeC's nodes and
+`npm run check-import` tests the parser these steps depend on: 77 C programs go through SeeC's nodes and
 back, and must still print the same. Add a program to `scripts/eval/import_programs.ts` when one breaks.
 
 ## Changing the guide cards
@@ -322,8 +322,8 @@ On a CPU, reading the prompt takes about as long as writing the answer, so both 
 | Retrieved passages | top 2, each cut to ~450 characters |
 | Canvas, code and error sent along | 800, 1,500 and 500 characters at most |
 | Chat history | last 4 messages |
-| Answer length | 150 tokens for hints, 200 for chat |
-| Time limit (local model) | none: it answers however long it takes; Online mode keeps 6 s (hints) and 8 s (chat) before falling back to local |
+| Answer length | 150 tokens for hints; chat 420 offline and 700 online (600 and 1,000 for a detailed answer) |
+| Time limit (local model) | none: it answers however long it takes; Online mode keeps 6 s (hints) and 15 s (chat) before falling back to local |
 
 Also:
 

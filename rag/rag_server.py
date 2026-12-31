@@ -31,8 +31,6 @@ from __future__ import annotations
 import copy
 import json
 import logging
-import math
-import os
 import queue
 import re
 import threading
@@ -64,8 +62,6 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 # Speed on a low-RAM laptop: on CPU, reading the prompt costs about as much as writing the answer,
 # so both are kept small. The local model has NO deadline: it may take a minute or more on a
 # memory-starved laptop, and the frontend waits (showing "Generating response...") for the answer.
-HINT_DEADLINE_S = math.inf
-CHAT_DEADLINE_S = math.inf
 HINT_CLOUD_TIMEOUT_S = 6       # Online mode gets this long, then the local model takes over
 CHAT_CLOUD_TIMEOUT_S = 15      # room for a full explanation
 HINT_MAX_TOKENS = 150
@@ -260,7 +256,7 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="SeeC Tutor", version="2.0.0", lifespan=lifespan)
 origins = ["http://localhost:3000", "http://127.0.0.1:3000"] + [
-    o.strip() for o in os.environ.get("SEEC_TUTOR_ORIGINS", "").split(",") if o.strip()
+    o.strip() for o in (env_value("SEEC_TUTOR_ORIGINS") or "").split(",") if o.strip()
 ]
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
 
@@ -310,7 +306,8 @@ def _event_stream(work: Callable[[Emit], None]) -> StreamingResponse:
     def emit(event: dict[str, Any]) -> None:
         if gone.is_set():
             raise ClientGone  # ends the model's answer too, so the next question needn't wait for it
-        events.put(event)
+        if event.get("text") != "":  # an empty piece only asks whether the browser still listens
+            events.put(event)
 
     def run() -> None:
         try:
@@ -337,6 +334,10 @@ def _event_stream(work: Callable[[Emit], None]) -> StreamingResponse:
                 await super().__call__(scope, receive, send)
             finally:  # everything was sent, or the browser closed the connection
                 gone.set()
+
+        async def listen_for_disconnect(self, receive) -> None:
+            await super().listen_for_disconnect(receive)
+            gone.set()  # at once: __call__ only ends after the next event
 
     return EventResponse(lines(), media_type="application/x-ndjson", headers={"Cache-Control": "no-cache"})
 
@@ -366,7 +367,7 @@ def hint(req: HintRequest) -> dict[str, Any]:
                 {"role": "user", "content": prompt}]
     tokens: list[Token] = []
     try:
-        text, mode = tutor.ask(messages, max_tokens=HINT_MAX_TOKENS, deadline_s=HINT_DEADLINE_S,
+        text, mode = tutor.ask(messages, max_tokens=HINT_MAX_TOKENS,
                                cloud_timeout_s=HINT_CLOUD_TIMEOUT_S, prefer=req.tutorMode, tokens=tokens,
                                temperature=req.settings.temperature)
         if mode == "local" and is_unsure(tokens, req.settings.code_limit()):
@@ -404,8 +405,7 @@ def answer_online(req: ChatRequest, level: dict[str, Any] | None, question: str)
     found = find_knowledge(req, question, guides.find(question, k=GUIDE_ONLINE), online=True)
     messages = chat_messages(req, level, question, found, online=True)
     max_tokens = DETAILED_MAX_TOKENS if req.settings.answerLength == "detailed" else CHAT_MAX_TOKENS
-    reply, mode = tutor.ask(messages, max_tokens=max_tokens, deadline_s=CHAT_DEADLINE_S,
-                            cloud_timeout_s=CHAT_CLOUD_TIMEOUT_S, prefer="cloud")
+    reply, mode = tutor.ask(messages, max_tokens=max_tokens, cloud_timeout_s=CHAT_CLOUD_TIMEOUT_S, prefer="cloud")
     return {"reply": answer_check.tidy(reply), "source": "ai", "mode": mode, "codeCheck": None, "codeNote": "",
             "references": found.references(), "webSources": [], "webLookup": "skipped"}
 
@@ -426,7 +426,7 @@ def answer_offline(req: ChatRequest, level: dict[str, Any] | None, question: str
     max_tokens = DETAILED_MAX_TOKENS_LOCAL if req.settings.answerLength == "detailed" else CHAT_MAX_TOKENS_LOCAL
     tokens: list[Token] = []
     try:
-        first_reply, mode = tutor.ask(messages, max_tokens=max_tokens, deadline_s=CHAT_DEADLINE_S,
+        first_reply, mode = tutor.ask(messages, max_tokens=max_tokens,
                                       cloud_timeout_s=CHAT_CLOUD_TIMEOUT_S, prefer="local",
                                       on_text=lambda piece: emit({"event": "text", "text": piece}),
                                       stop_at=answer_check.stop_at, tokens=tokens,
@@ -453,8 +453,8 @@ def answer_offline(req: ChatRequest, level: dict[str, Any] | None, question: str
         if fit_to_context(again, FIX_MAX_TOKENS) != again:
             return None  # the faulty program wouldn't fit in the prompt, so the model couldn't correct it
         try:
-            return tutor.ask(again, max_tokens=FIX_MAX_TOKENS, deadline_s=CHAT_DEADLINE_S,
-                             cloud_timeout_s=CHAT_CLOUD_TIMEOUT_S, prefer="local", tokens=fixed_tokens)[0]
+            return tutor.ask(again, max_tokens=FIX_MAX_TOKENS, cloud_timeout_s=CHAT_CLOUD_TIMEOUT_S, prefer="local",
+                             on_text=lambda _piece: emit({"event": "text", "text": ""}), tokens=fixed_tokens)[0]
         except LLMUnavailable:
             return None
 
@@ -600,7 +600,7 @@ if __name__ == "__main__":
     # every check would bury the requests worth reading (chat, hints, step checks), so only a
     # failed health check is logged. SEEC_LOG_HEALTH=1 shows them all.
     log_config = copy.deepcopy(uvicorn.config.LOGGING_CONFIG)
-    if os.environ.get("SEEC_LOG_HEALTH") != "1":
+    if env_value("SEEC_LOG_HEALTH") != "1":
         log_config.setdefault("filters", {})["quiet_health"] = {"()": QuietHealthChecks}
         log_config["handlers"]["access"]["filters"] = ["quiet_health"]
     uvicorn.run(app, host="127.0.0.1", port=int(env_value("SEEC_TUTOR_PORT") or "8000"), log_config=log_config)

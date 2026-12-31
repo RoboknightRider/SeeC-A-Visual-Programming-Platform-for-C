@@ -7,6 +7,12 @@ import type { StepMode } from '../shared/protocol';
 const toolbarButtonClass = 'flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap';
 const toolbarActionClass = 'flex items-center gap-2 px-4 py-1.5 rounded-lg font-bold text-xs transition-all whitespace-nowrap';
 
+const STEP_BUTTONS: { mode: StepMode; label: string; title: string; color: string; turn?: string }[] = [
+  { mode: 'INTO', label: 'Step Into', title: 'Step Into Function Calls (-exec-step)', color: 'bg-amber-700 hover:bg-amber-600', turn: 'rotate-90' },
+  { mode: 'OVER', label: 'Step Over', title: 'Execute Next Line (-exec-next)', color: 'bg-amber-600 hover:bg-amber-500' },
+  { mode: 'OUT', label: 'Step Out', title: 'Run Until Current Function Returns (-exec-finish)', color: 'bg-amber-800 hover:bg-amber-700', turn: '-rotate-90' },
+];
+
 interface TopBarProps {
   runState: RunState;
   debugLine: number | null;
@@ -44,7 +50,7 @@ export const TopBar = React.memo(({
             <Download size={14} />
             <span className={fileLabelClass}>Save Project</span>
           </button>
-          <button type="button" onClick={onLoadProject} title="Load Project" aria-label="Load Project" className={cn(toolbarButtonClass, "hover:bg-zinc-800 text-zinc-400 hover:text-white")}>
+          <button type="button" onClick={onLoadProject} title="Load a SeeC project or a .c file" aria-label="Load Project" className={cn(toolbarButtonClass, "hover:bg-zinc-800 text-zinc-400 hover:text-white")}>
             <Copy size={14} className="rotate-180" />
             <span className={fileLabelClass}>Load Project</span>
           </button>
@@ -73,43 +79,24 @@ export const TopBar = React.memo(({
         </button>
 
         {runState === 'debugging' ? (
-          <div data-tour="debug-buttons" className="flex items-center gap-2 bg-zinc-950 px-2 py-1 rounded-lg border border-amber-500/30 animate-fade-in whitespace-nowrap">
+          <div data-tour="debug-buttons" className="flex items-center gap-2 bg-zinc-950 px-2 py-1 rounded-lg border border-amber-500/30 whitespace-nowrap">
             <div className="flex items-center gap-1 text-[10px] uppercase font-mono text-amber-500 font-bold px-1.5 bg-amber-500/10 border border-amber-500/20 rounded mr-1">
               {debugLine === null ? 'Starting' : `Line ${debugLine}`}
             </div>
 
-            <button
-              type="button"
-              onClick={() => onStep('INTO')}
-              disabled={debugLine === null}
-              className="flex items-center gap-1.5 px-3 py-1 rounded bg-amber-700 hover:bg-amber-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold transition-all"
-              title="Step Into Function Calls (-exec-step)"
-            >
-              <SkipForward size={12} fill="currentColor" className="rotate-90" />
-              Step Into
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onStep('OVER')}
-              disabled={debugLine === null}
-              className="flex items-center gap-1.5 px-3 py-1 rounded bg-amber-600 hover:bg-amber-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold transition-all"
-              title="Execute Next Line (-exec-next)"
-            >
-              <SkipForward size={12} fill="currentColor" />
-              Step Over
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onStep('OUT')}
-              disabled={debugLine === null}
-              className="flex items-center gap-1.5 px-3 py-1 rounded bg-amber-800 hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold transition-all"
-              title="Run Until Current Function Returns (-exec-finish)"
-            >
-              <SkipForward size={12} fill="currentColor" className="-rotate-90" />
-              Step Out
-            </button>
+            {STEP_BUTTONS.map(({ mode, label, title, color, turn }) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => onStep(mode)}
+                disabled={debugLine === null}
+                className={cn('flex items-center gap-1.5 px-3 py-1 rounded disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold transition-all', color)}
+                title={title}
+              >
+                <SkipForward size={12} fill="currentColor" className={turn} />
+                {label}
+              </button>
+            ))}
 
             <button
               type="button"

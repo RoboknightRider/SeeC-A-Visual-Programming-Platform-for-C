@@ -20,32 +20,10 @@ const LAYOUT_CONFIG = {
 const getRegistryItem = (node: Node) =>
   NODE_REGISTRY[(node.data as { type?: string } | undefined)?.type || (node.type as string)];
 
-const readNumericSize = (value: unknown) => {
-  if (typeof value === 'number' && Number.isFinite(value)) return value;
-  if (typeof value === 'string') {
-    const parsed = Number.parseFloat(value);
-    return Number.isFinite(parsed) ? parsed : undefined;
-  }
-  return undefined;
-};
-
-const getNodeDimensions = (node: Node) => {
-  const style = node.style as { width?: number | string; height?: number | string } | undefined;
-
-  const width =
-    readNumericSize(node.measured?.width) ??
-    readNumericSize(node.width) ??
-    readNumericSize(style?.width) ??
-    LAYOUT_CONFIG.defaultNodeWidth;
-
-  const height =
-    readNumericSize(node.measured?.height) ??
-    readNumericSize(node.height) ??
-    readNumericSize(style?.height) ??
-    LAYOUT_CONFIG.defaultNodeHeight;
-
-  return { width, height };
-};
+const getNodeDimensions = ({ measured, width, height }: Node) => ({
+  width: measured?.width ?? width ?? LAYOUT_CONFIG.defaultNodeWidth,
+  height: measured?.height ?? height ?? LAYOUT_CONFIG.defaultNodeHeight,
+});
 
 /** Where a node's connections come in and go out; the node draws its handles there (NodeHelpers.tsx). */
 export const handleSides = (direction: NodeLayout) => (direction === 'horizontal'
@@ -86,7 +64,14 @@ export const layoutCodeLike = (nodes: Node[], edges: Edge[], direction: NodeLayo
     return 3;
   };
 
+  /** Include, then Define, above everything else: that is where they are in the C code. */
+  const preprocessorOrder = (node: Node) => {
+    const at = ['include', 'define'].indexOf((node.data as { type?: string } | undefined)?.type ?? '');
+    return at < 0 ? 2 : at;
+  };
+
   const sortedNodes = [...nodes].sort((a, b) => {
+    if (preprocessorOrder(a) !== preprocessorOrder(b)) return preprocessorOrder(a) - preprocessorOrder(b);
     const aPriority = getRootSortWeight(a);
     const bPriority = getRootSortWeight(b);
 
@@ -98,10 +83,6 @@ export const layoutCodeLike = (nodes: Node[], edges: Edge[], direction: NodeLayo
 
   const rootIds = sortedNodes
     .filter((node) => (incomingCount.get(node.id) || 0) === 0)
-    .map((node) => node.id);
-
-  const preferredRoots = sortedNodes
-    .filter((node) => getRegistryItem(node)?.hidePrevHandle)
     .map((node) => node.id);
 
   const { startX, startY, gap } = LAYOUT_CONFIG;
@@ -137,10 +118,12 @@ export const layoutCodeLike = (nodes: Node[], edges: Edge[], direction: NodeLayo
   let y: number = startY;
   /** Horizontal: nodes that stand alone (Include, Define...) share a row. Where the next one goes, and how low the row reaches. */
   let shared: { x: number; bottom: number } | null = null;
-  // Preferred roots first, then other roots, then anything left over (e.g. cycles).
-  for (const id of [...preferredRoots, ...rootIds, ...sortedNodes.map((node) => node.id)]) {
+  // The roots (sorted: Main, Include... first), then anything left over (e.g. cycles).
+  for (const id of [...rootIds, ...sortedNodes.map((node) => node.id)]) {
     if (positions.has(id)) continue;
-    const alone = horizontal && !nextBySource.has(id) && !bodyBySource.has(id);
+    // Main starts a row of its own, also before anything is connected to it.
+    const alone = horizontal && !nextBySource.has(id) && !bodyBySource.has(id)
+      && (nodeById.get(id)!.data as { type?: string }).type !== 'main';
     if (!alone && shared) {
       y = shared.bottom + gap;
       shared = null;

@@ -43,7 +43,7 @@ export const toHistory = (messages: Message[]): TutorMessage[] => messages
     nodeGuide: message.details?.nodeGuide,
   }));
 
-export interface MessageSegment {
+interface MessageSegment {
   type: 'text' | 'code';
   content: string;
   language?: string;

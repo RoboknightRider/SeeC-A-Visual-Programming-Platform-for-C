@@ -8,11 +8,11 @@
  * top-left of the canvas area, which the probe (an invisible element filling the canvas) measures.
  */
 import React from 'react';
-import { TEXT_SCALES, useSettings } from '../../services/settings';
+import { TEXT_SCALES, useSetting } from '../../services/settings';
 import { clamp } from '../../lib/drag';
 import { readJson, writeJson } from '../../lib/storage';
 
-export interface CardLayout {
+interface CardLayout {
   x: number;
   y: number;
   w: number;
@@ -20,7 +20,7 @@ export interface CardLayout {
   h: number | null;
 }
 
-export type DragMode = 'move' | 'e' | 's' | 'se';
+type DragMode = 'move' | 'e' | 's' | 'se';
 
 // v2: window coordinates. v1 positions were relative to the canvas, so they aren't reused.
 const STORAGE_KEY = 'seec_tutorial_card_layout_v2';
@@ -41,7 +41,7 @@ const saveLayout = (layout: CardLayout | null) => writeJson(STORAGE_KEY, layout)
 
 interface Size { width: number; height: number }
 /** The canvas area in window coordinates. */
-export interface CanvasRect { left: number; top: number; width: number; height: number }
+interface CanvasRect { left: number; top: number; width: number; height: number }
 
 const windowSize = (): Size => ({ width: window.innerWidth, height: window.innerHeight });
 
@@ -72,7 +72,7 @@ function capToEdges(layout: CardLayout, view: Size): CardLayout {
 export type GuideCardLayout = ReturnType<typeof useGuideCardLayout>;
 
 export function useGuideCardLayout() {
-  const scale = TEXT_SCALES[useSettings().guideSize];
+  const scale = TEXT_SCALES[useSetting('guideSize')];
   const probeRef = React.useRef<HTMLDivElement>(null); // fills the canvas area; measures it
   const cardRef = React.useRef<HTMLElement>(null);
   const [saved, setSaved] = React.useState<CardLayout | null>(loadLayout); // null = default spot
@@ -128,12 +128,16 @@ export function useGuideCardLayout() {
           w: mode === 's' ? start.w : start.w + dx,
           h: mode === 'e' ? (keepAutoHeight ? null : start.h) : start.h + dy,
         }, windowSize());
-    const onMove = (ev: PointerEvent) => setSaved(clampLayout(toLayout(ev.clientX - start.px, ev.clientY - start.py), windowSize(), renderedHeight()));
+    let moved = false; // a click must not pin the card to where it happens to be
+    const onMove = (ev: PointerEvent) => {
+      moved = true;
+      setSaved(clampLayout(toLayout(ev.clientX - start.px, ev.clientY - start.py), windowSize(), renderedHeight()));
+    };
     const onEnd = (ev: PointerEvent) => {
       handle.removeEventListener('pointermove', onMove);
       handle.removeEventListener('pointerup', onEnd);
       handle.removeEventListener('pointercancel', onEnd);
-      commit(toLayout(ev.clientX - start.px, ev.clientY - start.py));
+      if (moved) commit(toLayout(ev.clientX - start.px, ev.clientY - start.py));
     };
     handle.addEventListener('pointermove', onMove);
     handle.addEventListener('pointerup', onEnd);

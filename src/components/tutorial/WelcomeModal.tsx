@@ -70,7 +70,7 @@ export function WelcomeModal() {
         </ul>
 
         <p className="mb-4 text-sm text-zinc-300">
-          New here? Start with <span className="font-semibold text-emerald-400">Level 0</span>, a one-minute look around the screen. Then
+          New here? Start with <span className="font-semibold text-emerald-400">Level 0</span>, where you try each part of the screen. Then
           build your first program, one short level at a time.
         </p>
 

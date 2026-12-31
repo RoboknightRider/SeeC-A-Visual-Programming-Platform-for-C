@@ -1,11 +1,12 @@
 import { CheckCircle2, CircleAlert, ShieldCheck } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { neverRan } from './checkStep';
 import type { CheckResult } from './types';
 
 /** Result of Check Step / Run & check: verdict, plain-language errors, program and compiler output. */
 export function CheckResultPanel({ result, expectedOutput }: { result: CheckResult; expectedOutput: string | null }) {
   const run = result.run;
-  const failedToBuild = run && (run.stage === 'compile' || run.stage === 'policy');
+  const failedToBuild = run && neverRan(run);
   return (
     <div
       role="status"
@@ -16,7 +17,7 @@ export function CheckResultPanel({ result, expectedOutput }: { result: CheckResu
     >
       <p className={cn('flex items-start gap-1.5 font-medium', result.passed ? 'text-emerald-400' : 'text-amber-400')}>
         {result.passed ? <CheckCircle2 size={12} className="mt-px shrink-0" /> : <CircleAlert size={12} className="mt-px shrink-0" />}
-        <span>{run?.explanations.length ? (result.passed ? result.message : run.message.split('. ')[0] + '.') : result.message}</span>
+        <span>{run?.explanations.length ? (result.passed ? result.message : run.message.split(/(?<=\.) /)[0]) : result.message}</span>
       </p>
       {run && run.explanations.length > 0 && !result.passed && (
         <ul className="list-disc space-y-1 pl-5 text-zinc-300">

@@ -1,12 +1,13 @@
 import React from 'react';
-import type { Edge, Node } from '@xyflow/react';
-import { GenericNode, icons } from './NodeHelpers';
-
-export type NodeType = string;
+import type { Edge, Node, NodeProps } from '@xyflow/react';
+import {
+  ArrowRight, Box, Boxes, Brackets, Calculator, GitBranch, Globe, Hash, Layers, LogOut, Package, Play, Repeat, Terminal, Variable, type LucideIcon,
+} from 'lucide-react';
+import { GenericNode } from './NodeHelpers';
 
 export interface NodeData {
   label: string;
-  type: NodeType;
+  type: string;
   value?: string;
   macroName?: string; // For #define
   varName?: string;
@@ -22,9 +23,9 @@ export interface NodeData {
   params?: string; // For function definitions/calls
 }
 
-export const dataOf = (node: Node) => node.data as unknown as NodeData;
+const dataOf = (node: Node) => node.data as unknown as NodeData;
 /** Undefined for no node, or one that isn't SeeC's (imported files can hold anything). */
-export const nodeType = (node: Node | undefined): NodeType | undefined => (node?.data as { type?: string } | undefined)?.type;
+export const nodeType = (node: Node | undefined): string | undefined => (node?.data as { type?: string } | undefined)?.type;
 
 export interface NodeContext {
   node: Node;
@@ -45,8 +46,11 @@ const traverseHandle = ({ node, edges, traverse }: NodeContext, handle: 'body' |
 };
 
 // Emits a single-line statement at the current indentation.
-const statement = (indentLevel: number, text: string) => `${getIndent(indentLevel)}${text};
-`;
+const statement = (indentLevel: number, text: string) => `${getIndent(indentLevel)}${text};\n`;
+
+/** printf(...) or scanf(...), exactly as typed: quotes and \n are the learner's to write. */
+const formatCall = (name: string) => ({ indentLevel, getFieldValue }: NodeContext) =>
+  statement(indentLevel, `${name}(${[getFieldValue('value'), getFieldValue('params')].filter(Boolean).join(', ')})`);
 
 // Emits a body block for if / else-if, keeping a following else on the same line as the closing brace.
 const closeConditionalBlock = (ctx: NodeContext, header: string) => {
@@ -64,15 +68,11 @@ export interface NodeField {
   type: 'text' | 'select' | 'type-selector' | 'header-selector';
   placeholder?: string;
   options?: string[];
-  className?: string;
-  /** Always a C string: the double quotes are added when the learner types the text without them. */
-  quoted?: boolean;
 }
 
 export interface NodeRegistryItem {
   type: string;
-  component?: React.ComponentType<any>;
-  icon: any;
+  icon: LucideIcon;
   color?: string;
   label: string;
   category: string;
@@ -99,18 +99,20 @@ const isIdentifier = (value: string | undefined) => /^[A-Za-z_]\w*$/.test((value
 const isAssignable = (value: string | undefined) => /^[A-Za-z_][\w.]*(\[[^\]]+\]|->\w+|\.\w+)*$/.test((value ?? '').trim());
 
 /** Array Access's two forms, shown as they read in C. */
-export const ARRAY_WRITE = 'arr[i] = value';
-export const ARRAY_READ = 'value = arr[i]';
+const ARRAY_WRITE = 'arr[i] = value';
+const ARRAY_READ = 'value = arr[i]';
 
-// Fallback BaseNode for backward compatibility or generic use
-export const BaseNode = React.memo((props: any) => {
-  const registryItem = NODE_REGISTRY[props.data.type as keyof typeof NODE_REGISTRY];
-  if (registryItem) {
-    const Component = registryItem.component || GenericNode;
-    return <Component {...props} registryItem={registryItem} />;
-  }
-  return <GenericNode {...props} />;
-});
+/** Every node on the canvas. Only these props reach GenericNode, so moving a node doesn't redraw what is in it. */
+export const BaseNode = ({ id, data, selected, sourcePosition, targetPosition }: NodeProps) => (
+  <GenericNode
+    id={id}
+    data={data as unknown as NodeData}
+    selected={selected}
+    sourcePosition={sourcePosition}
+    targetPosition={targetPosition}
+    registryItem={NODE_REGISTRY[data.type as string]}
+  />
+);
 
 // --- Node Registry ---
 
@@ -119,7 +121,7 @@ export const NODE_CATEGORY_ORDER = ['Structure', 'Data', 'Control', 'I/O', 'Memo
 export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
   include: {
     type: 'include',
-    icon: icons.include,
+    icon: Hash,
     color: 'blue',
     label: 'Include',
     category: 'Structure',
@@ -138,7 +140,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
   },
   define: {
     type: 'define',
-    icon: icons.define,
+    icon: Hash,
     color: 'blue',
     label: 'Define',
     category: 'Structure',
@@ -157,7 +159,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
   },
   main: {
     type: 'main',
-    icon: icons.main,
+    icon: Play,
     color: 'emerald',
     label: 'Main',
     category: 'Structure',
@@ -174,7 +176,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
   },
   globals: {
     type: 'globals',
-    icon: icons.globals,
+    icon: Globe,
     color: 'blue',
     label: 'Global Scope',
     category: 'Structure',
@@ -185,7 +187,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
   },
   if: {
     type: 'if',
-    icon: icons.if,
+    icon: GitBranch,
     color: 'blue',
     label: 'If',
     category: 'Control',
@@ -200,7 +202,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
   },
   'else-if': {
     type: 'else-if',
-    icon: icons['else-if'],
+    icon: GitBranch,
     color: 'blue',
     label: 'Else If',
     category: 'Control',
@@ -215,7 +217,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
   },
   else: {
     type: 'else',
-    icon: icons.else,
+    icon: GitBranch,
     color: 'blue',
     label: 'Else',
     category: 'Control',
@@ -227,7 +229,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
   },
   while: {
     type: 'while',
-    icon: icons.while,
+    icon: Repeat,
     color: 'amber',
     label: 'While',
     category: 'Control',
@@ -245,7 +247,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
   },
   'do-while': {
     type: 'do-while',
-    icon: icons['do-while'],
+    icon: Repeat,
     color: 'amber',
     label: 'Do-While',
     category: 'Control',
@@ -264,7 +266,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
   },
   for: {
     type: 'for',
-    icon: icons.for,
+    icon: Repeat,
     color: 'amber',
     label: 'For',
     category: 'Control',
@@ -286,7 +288,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
   },
   switch: {
     type: 'switch',
-    icon: icons.switch,
+    icon: GitBranch,
     color: 'purple',
     label: 'Switch',
     category: 'Control',
@@ -306,7 +308,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
   },
   case: {
     type: 'case',
-    icon: icons.case,
+    icon: GitBranch,
     color: 'purple',
     label: 'Case',
     category: 'Control',
@@ -331,73 +333,60 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
   },
   break: {
     type: 'break',
-    icon: icons.break,
+    icon: LogOut,
     color: 'rose',
     label: 'Break',
     category: 'Control',
     defaultData: {},
     syntax: 'break;',
-    toCode: ({ indentLevel }) => `${getIndent(indentLevel)}break;\n`
+    toCode: ({ indentLevel }) => statement(indentLevel, 'break')
   },
   continue: {
     type: 'continue',
-    icon: icons.continue,
+    icon: Repeat,
     color: 'amber',
     label: 'Continue',
     category: 'Control',
     defaultData: {},
     syntax: 'continue;',
-    toCode: ({ indentLevel }) => `${getIndent(indentLevel)}continue;\n`
+    toCode: ({ indentLevel }) => statement(indentLevel, 'continue')
   },
   printf: {
     type: 'printf',
-    icon: icons.printf,
+    icon: Terminal,
     color: 'blue',
     label: 'Printf',
     category: 'I/O',
     layout: 'horizontal',
-    defaultData: { value: '"Hello World\\n"', params: '' },
+    defaultData: { value: '"Hello World"', params: '' },
     fields: [
-      { key: 'value', label: 'Format String', type: 'text', placeholder: '"%d"', quoted: true },
+      { key: 'value', label: 'Format String', type: 'text', placeholder: '"Hello"' },
       { key: 'params', label: 'Arguments', type: 'text', placeholder: 'x, y' }
     ],
     syntax: [
       'printf({{value}}, {{params}});',
       'printf({{value}});'
     ],
-    toCode: ({ indentLevel, getFieldValue }) => {
-      const indent = getIndent(indentLevel);
-      const format = getFieldValue('value') || '"\\n"';
-      const params = getFieldValue('params');
-      if (params) {
-        return `${indent}printf(${format}, ${params});\n`;
-      }
-      return `${indent}printf(${format});\n`;
-    }
+    toCode: formatCall('printf')
   },
   scanf: {
     type: 'scanf',
-    icon: icons.scanf,
+    icon: Terminal,
     color: 'blue',
     label: 'Scanf',
     category: 'I/O',
     layout: 'horizontal',
     defaultData: { value: '"%d"', params: '&x' },
     fields: [
-      { key: 'value', label: 'Format String', type: 'text', placeholder: '"%d"', quoted: true },
+      { key: 'value', label: 'Format String', type: 'text', placeholder: '"%d"' },
       { key: 'params', label: 'Arguments', type: 'text', placeholder: '&x, &y' }
     ],
     syntax: 'scanf({{value}}, {{params}});',
-    toCode: ({ indentLevel, getFieldValue }) => {
-      const indent = getIndent(indentLevel);
-      const format = getFieldValue('value') || '"%d"';
-      const params = getFieldValue('params');
-      return `${indent}scanf(${format}, ${params});\n`;
-    }
+    toCode: formatCall('scanf')
   },
   'function-def': {
     type: 'function-def',
-    icon: icons['function-def'],
+    icon: Box,
     color: 'purple',
     label: 'Define Func',
     category: 'Structure',
@@ -427,7 +416,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
   },
   'function-call': {
     type: 'function-call',
-    icon: icons['function-call'],
+    icon: Box,
     color: 'purple',
     label: 'Call Func',
     category: 'I/O',
@@ -447,7 +436,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
   },
   malloc: {
     type: 'malloc',
-    icon: icons.variable,
+    icon: Variable,
     color: 'emerald',
     label: 'Malloc',
     category: 'Memory',
@@ -461,15 +450,13 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
     syntax: '{{varType}} *{{varName}} = malloc(({{size}}) * sizeof({{varType}}));',
     toCode: ({ node, indentLevel, getFieldValue }) => {
       const data = dataOf(node);
-      const varName = data.varName || 'items';
       const varType = data.varType || 'int';
-      const size = getFieldValue('size') || '10';
-      return `${getIndent(indentLevel)}${varType} *${varName} = malloc((${size}) * sizeof(${varType}));\n`;
+      return statement(indentLevel, `${varType} *${data.varName || 'items'} = malloc((${getFieldValue('size') || '10'}) * sizeof(${varType}))`);
     }
   },
   realloc: {
     type: 'realloc',
-    icon: icons.array,
+    icon: Layers,
     color: 'emerald',
     label: 'Realloc',
     category: 'Memory',
@@ -484,14 +471,12 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
     toCode: ({ node, indentLevel, getFieldValue }) => {
       const data = dataOf(node);
       const varName = data.varName || 'items';
-      const varType = data.varType || 'int';
-      const size = getFieldValue('size') || '20';
-      return `${getIndent(indentLevel)}${varName} = realloc(${varName}, (${size}) * sizeof(${varType}));\n`;
+      return statement(indentLevel, `${varName} = realloc(${varName}, (${getFieldValue('size') || '20'}) * sizeof(${data.varType || 'int'}))`);
     }
   },
   free: {
     type: 'free',
-    icon: icons.return,
+    icon: LogOut,
     color: 'rose',
     label: 'Free',
     category: 'Memory',
@@ -501,12 +486,11 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
       { key: 'varName', label: 'Pointer', type: 'text', placeholder: 'items' }
     ],
     syntax: 'free({{varName}});',
-    toCode: ({ node, indentLevel, getFieldValue }) =>
-      statement(indentLevel, `free(${getFieldValue('varName') || (dataOf(node)).varName || 'items'})`)
+    toCode: ({ indentLevel, getFieldValue }) => statement(indentLevel, `free(${getFieldValue('varName') || 'items'})`)
   },
   return: {
     type: 'return',
-    icon: icons.return,
+    icon: LogOut,
     color: 'rose',
     label: 'Return',
     category: 'I/O',
@@ -516,14 +500,11 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
       { key: 'value', label: 'Value', type: 'text', placeholder: '0' }
     ],
     syntax: 'return {{value}};',
-    toCode: ({ indentLevel, getFieldValue }) => {
-      const value = getFieldValue('value');
-      return `${getIndent(indentLevel)}return ${value || '0'};\n`;
-    }
+    toCode: ({ indentLevel, getFieldValue }) => statement(indentLevel, `return ${getFieldValue('value') || '0'}`)
   },
   variable: {
     type: 'variable',
-    icon: icons.variable,
+    icon: Variable,
     color: 'emerald',
     label: 'Variable',
     category: 'Data',
@@ -541,23 +522,12 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
     toCode: ({ node, indentLevel, getFieldValue }) => {
       const data = dataOf(node);
       const value = getFieldValue('value');
-      const indent = getIndent(indentLevel);
-      const varType = data.varType || 'int';
-      const varName = data.varName || 'x';
-
-      // Check if value is defined and non-empty (ignoring whitespace)
-      const hasValue = value !== undefined && value !== null && String(value).trim() !== '';
-
-      if (hasValue) {
-        return `${indent}${varType} ${varName} = ${value};\n`;
-      } else {
-        return `${indent}${varType} ${varName};\n`;
-      }
+      return statement(indentLevel, `${data.varType || 'int'} ${data.varName || 'x'}${value.trim() ? ` = ${value}` : ''}`);
     }
   },
   array: {
     type: 'array',
-    icon: icons.array,
+    icon: Layers,
     color: 'emerald',
     label: 'Array',
     category: 'Data',
@@ -580,30 +550,20 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
     ],
     // The fourth form is a string: char name[20] = "Ada";
     matchGuard: (d) => !/^\{\s*\}$/.test(d.value ?? ''),
-    toCode: ({ node, indentLevel }) => {
+    toCode: ({ node, indentLevel, getFieldValue }) => {
       const data = dataOf(node);
-      const indent = getIndent(indentLevel);
-      const varType = data.varType || 'int';
-      const varName = data.varName || 'arr';
-      const cols = (data.cols ?? '').trim();
-      const size = `${data.size || '10'}${cols ? `][${cols}` : ''}`;
-
-      // Check if value exists and is not just whitespace
-      const hasValue = data.value !== undefined && data.value !== null && String(data.value).trim() !== '';
-
-      if (hasValue) {
-        const value = String(data.value).trim();
-        // A string literal fills a char array as is: char name[20] = "Ada";
-        if (value.startsWith('"')) return `${indent}${varType} ${varName}[${size}] = ${value};\n`;
-        return `${indent}${varType} ${varName}[${size}] = {${data.value}};\n`;
-      }
-
-      return `${indent}${varType} ${varName}[${size}];\n`;
+      const cols = getFieldValue('cols').trim();
+      const value = getFieldValue('value');
+      const array = `${data.varType || 'int'} ${data.varName || 'arr'}[${data.size || '10'}]${cols ? `[${cols}]` : ''}`;
+      if (!value.trim()) return statement(indentLevel, array);
+      // Text fills a char array as is: char name[20] = "Ada"; but an array of texts needs its braces.
+      const isText = value.trim().startsWith('"') && !cols && !array.includes('*');
+      return statement(indentLevel, `${array} = ${isText ? value.trim() : `{${value}}`}`);
     }
   },
   'array-access': {
     type: 'array-access',
-    icon: icons['array-access'],
+    icon: Brackets,
     color: 'emerald',
     label: 'Array Access',
     category: 'Data',
@@ -637,7 +597,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
   },
   struct: {
     type: 'struct',
-    icon: icons.struct,
+    icon: Boxes,
     color: 'purple',
     label: 'Struct',
     category: 'Structure',
@@ -658,7 +618,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
   },
   'struct-var': {
     type: 'struct-var',
-    icon: icons['struct-var'],
+    icon: Package,
     color: 'emerald',
     label: 'Struct Var',
     category: 'Data',
@@ -682,7 +642,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
   },
   assignment: {
     type: 'assignment',
-    icon: icons.assignment,
+    icon: ArrowRight,
     color: 'emerald',
     label: 'Assign',
     category: 'Data',
@@ -693,15 +653,12 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
       { key: 'value', label: 'Value', type: 'text', placeholder: '10' }
     ],
     syntax: '{{varName}} = {{value}};',
-    toCode: ({ node, indentLevel, getFieldValue }) => {
-      const data = dataOf(node);
-      const value = getFieldValue('value');
-      return `${getIndent(indentLevel)}${data.varName || 'x'} = ${value || '0'};\n`;
-    }
+    toCode: ({ indentLevel, getFieldValue }) =>
+      statement(indentLevel, `${getFieldValue('varName') || 'x'} = ${getFieldValue('value') || '0'}`)
   },
   arithmetic: {
     type: 'arithmetic',
-    icon: icons.arithmetic,
+    icon: Calculator,
     color: 'emerald',
     label: 'Math',
     category: 'Data',
@@ -723,7 +680,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
   },
   comment: {
     type: 'comment',
-    icon: icons.comment,
+    icon: Hash,
     color: 'zinc',
     label: 'Comment',
     category: 'Structure',
@@ -731,14 +688,12 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
     fields: [
       { key: 'value', label: 'Text', type: 'text', placeholder: 'Comment...' }
     ],
-    toCode: ({ node, indentLevel }) => {
-      const data = dataOf(node);
-      return `${getIndent(indentLevel)}// ${data.value || ''}\n`;
-    }
+    // A backslash at the end would make the next line a comment too.
+    toCode: ({ indentLevel, getFieldValue }) => `${getIndent(indentLevel)}// ${getFieldValue('value').replace(/[\\\s]+$/, '')}\n`
   },
   literal: {
     type: 'literal',
-    icon: icons.variable,
+    icon: Variable,
     color: 'emerald',
     label: 'Literal',
     category: 'Data',
@@ -750,7 +705,7 @@ export const NODE_REGISTRY: Record<string, NodeRegistryItem> = {
     // Whole blocks (for (;;) { ... }) and #if ... #endif are also kept here by the parser: no `;` after those.
     toCode: ({ indentLevel, getFieldValue }) => {
       const value = getFieldValue('value').trim();
-      const isBlock = /^#/.test(value) || /^[\w\s*]+\([^{]*\)\s*\{[\s\S]*\}$/.test(value);
+      const isBlock = /^[#{]/.test(value) || /^[\w\s*]+\([^{]*\)\s*\{[\s\S]*\}$/.test(value);
       return isBlock ? `${getIndent(indentLevel)}${value}\n` : statement(indentLevel, value);
     }
   },

@@ -40,7 +40,7 @@ export function programNodeIds(flow: FlowSnapshot): Set<string> {
 }
 
 /** A connection between two node types; `inProgram` false = both hang loose, not below Main (or another root). */
-export interface CanvasLink extends StepConnection { inProgram: boolean }
+interface CanvasLink extends StepConnection { inProgram: boolean }
 
 export function linksOf(flow: FlowSnapshot): CanvasLink[] {
   const types = new Map(flow.nodes.map(n => [n.id, typeOf(n)]));

@@ -29,8 +29,6 @@ export function useTutorialProgress() {
   const totalXp = useMemo(() => levels.reduce((sum, level) =>
     sum + Math.min(progress.levels[level.id]?.xp ?? 0, levelXp(level)), 0), [levels, progress]);
 
-  const allCompleted = levels.every(level => progress.levels[level.id]?.completed);
-
   const recordCompleted = useCallback((levelId: string, xp: number, hintsUsed: number) => setProgress(prev => {
     const before = prev.levels[levelId];
     const record = {
@@ -49,7 +47,7 @@ export function useTutorialProgress() {
   const resetProgress = useCallback(() => setProgress(emptyProgress()), []);
 
   return {
-    levels, progress, totalXp, allCompleted, isUnlocked, lockReason, recordCompleted, recordSkipped,
+    levels, progress, totalXp, isUnlocked, lockReason, recordCompleted, recordSkipped,
     setUnlockAll, completeTour, resetProgress,
   };
 }

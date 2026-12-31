@@ -40,7 +40,7 @@ export interface ChatReply {
 
 export type WebLookup = 'guide' | 'compiler' | 'live' | 'cached' | 'offline' | 'none' | 'not-needed' | 'skipped';
 
-export interface WebSource {
+interface WebSource {
   title: string;
   url: string;
   site: string;
@@ -144,7 +144,7 @@ async function askAppAI(
   const answer = await askAI(
     messages.at(-1)?.content ?? '',
     messages.slice(0, -1).map(m => ({ sender: m.role === 'user' ? 'user' : 'ai', text: m.content })),
-    mode === 'local' ? 'local' : 'gemini', context);
-  if (answer.failed) throw new TutorApiError(`${TUTOR_OFFLINE_TEXT}, and the app's own AI didn't answer either.`);
+    mode === 'local' ? 'local' : 'gemini', context,
+  ).catch(() => { throw new TutorApiError(`${TUTOR_OFFLINE_TEXT}, and the app's own AI didn't answer either.`); });
   return { reply: answer.text, source: 'local-ai', mode: answer.usedProvider === 'local' ? 'local' : 'cloud', unsure: answer.unsure };
 }

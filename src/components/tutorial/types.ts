@@ -20,7 +20,7 @@ export interface TutorialFlowActions {
   replaceFlow: (nodes: Node[], edges: Edge[], options?: FlowLoadOptions) => FlowSnapshot | null;
   getFlow: () => FlowSnapshot;
   /** Smoothly brings these nodes into the middle of the canvas area the guide card leaves free. */
-  focusNodes?: (nodeIds: string[], options?: FlowLoadOptions) => void;
+  focusNodes: (nodeIds: string[], options?: FlowLoadOptions) => void;
 }
 
 /** The terminal panel, registered by App: Run & check shows its stages and output there. */
@@ -32,7 +32,7 @@ export interface TerminalBridge {
   run: (stdin?: string) => void;
 }
 
-export interface LevelProgress { completed: boolean; xp: number; hintsUsed: number; completedAt?: string }
+interface LevelProgress { completed: boolean; xp: number; hintsUsed: number; completedAt?: string }
 export interface ProgressStore { version: 1; levels: Record<string, LevelProgress>; unlockAll: boolean; /** Levels passed over with Skip level: not finished, but they no longer lock the ones after them. */ skipped?: string[]; /** Level 0, the look around the screen, was finished. */ tourDone?: boolean }
 
 export type Feedback = { tone: 'info' | 'success' | 'warning'; text: string } | null;
@@ -54,8 +54,6 @@ export interface TutorialState {
   levels: TutorialLevel[];
   progress: ProgressStore;
   totalXp: number;
-  /** Every level is finished: the certificate can be had. */
-  allCompleted: boolean;
   activeLevel: TutorialLevel | null;
   stepIndex: number;
   currentStep: TutorialStep | null;
@@ -91,9 +89,13 @@ export interface TutorialState {
   extraNodesText: string | null;
 }
 
+/** Level 0's canvases: nothing, Main, Main and Printf without and with their wire. */
+export type TourCanvas = 'empty' | 'main' | 'loose' | 'wired';
+
 export interface TutorialActions {
   startLevel: (levelId: string) => boolean;
-  exitTutorial: (options?: { restoreCanvas?: boolean }) => void;
+  /** Leaves the level and brings the learner's own canvas back. False while a program is running, unless it keeps this canvas. */
+  exitTutorial: (options?: { restoreCanvas?: boolean }) => boolean;
   restartLevel: () => void;
   nextLevel: () => void;
   continueStep: () => void;
@@ -113,13 +115,17 @@ export interface TutorialActions {
   /** Back to a first visit: no XP or finished levels, no level in progress, welcome card open. False while a program is running. */
   resetProgress: () => boolean;
   closeWelcome: () => void;
-  /** Opens Level 0 with a small program on the canvas. False while a program is running. */
+  /** Opens Level 0 with an empty canvas. False while a program is running. */
   startTour: () => boolean;
+  /** Puts what a stop of Level 0 starts from on the canvas. False while a program is running. */
+  setTourCanvas: (canvas: TourCanvas) => boolean;
   /** Closes it and brings the learner's own canvas back. False while a program is running. */
   closeTour: () => boolean;
   completeTour: () => void;
   reportRunResult: (result: RunResult) => void;
   reportGuideCardRect: (rect: GuideCardRect | null) => void;
+  /** Brings these nodes into view, clear of the guide card (or of `reserved`). */
+  showNodes: (nodeIds: string[], reserved?: ReservedSpace) => void;
   /** Checks the current step on the tutor server (execute steps compile and run `code`). */
   checkStep: (code: string, stdin?: string) => Promise<void>;
   /** Plain-text summary of the canvas for the tutor: nodes, their fields, connections. */

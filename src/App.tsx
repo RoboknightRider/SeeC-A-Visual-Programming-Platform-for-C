@@ -1,25 +1,31 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ReactFlowProvider } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { Chatbox } from './components/Chatbox';
+import type { BuildOnCanvas } from './components/chat/ChatMessage';
 import { FlowCanvas, type FlowCanvasActions } from './components/FlowCanvas';
 import { CodePreview } from './components/GeneratedCodePanel';
 import { Sidebar } from './components/NodePalette';
-import { SettingsDialog, type Theme } from './components/SettingsDialog';
+import { LooseNodesDialog, type LooseNodesQuestion } from './components/LooseNodesDialog';
+import type { Theme } from './components/SettingsDialog';
 import { TerminalPanel } from './components/TerminalPanel';
 import { TopBar } from './components/TopBar';
-import { LevelSelector } from './components/tutorial/LevelSelector';
-import { TutorialProvider, useTutorialActions } from './components/tutorial/TutorialContext';
+import { TutorialProvider, useTutorial, useTutorialActions } from './components/tutorial/TutorialContext';
 import { TutorialOverlay } from './components/tutorial/TutorialOverlay';
-import { UiTour, type TourNeed } from './components/tutorial/UiTour';
 import { WelcomeModal } from './components/tutorial/WelcomeModal';
 import { usePanelWidth } from './hooks/usePanelWidth';
 import { useProgramRunner } from './hooks/useProgramRunner';
 import { useStableCallback } from './hooks/useStableCallback';
 import { lastRunLog, useTerminal } from './hooks/useTerminal';
+import { isRunnable } from './services/codeGenerator';
 import { downloadText } from './lib/download';
 import { readText, writeText } from './lib/storage';
-import { CODE_SIZES, TEXT_SCALES, useSettings } from './services/settings';
+import { CODE_SIZES, TEXT_SCALES, useSetting } from './services/settings';
+
+// Not on the first screen: fetched right after it, so it shows sooner.
+const Chatbox = lazy(() => import('./components/Chatbox').then(m => ({ default: m.Chatbox })));
+const SettingsDialog = lazy(() => import('./components/SettingsDialog').then(m => ({ default: m.SettingsDialog })));
+const LevelSelector = lazy(() => import('./components/tutorial/LevelSelector').then(m => ({ default: m.LevelSelector })));
+const UiTour = lazy(() => import('./components/tutorial/UiTour').then(m => ({ default: m.UiTour })));
 
 const THEME_KEY = 'seec-theme';
 
@@ -53,10 +59,15 @@ async function compileProblem(code: string): Promise<string | null> {
   }
 }
 
+/** Ready to send in the Chat during Level 0. */
+const TOUR_QUESTION = 'What does printf do?';
+
 function Workspace({ flowActionsRef }: { flowActionsRef: React.RefObject<FlowCanvasActions | null> }) {
   const tutorial = useTutorialActions();
+  const { tourOpen } = useTutorial();
   const [theme, setTheme] = useTheme();
-  const { codeSize, paletteSize } = useSettings();
+  const codeSize = useSetting('codeSize');
+  const paletteSize = useSetting('paletteSize');
   const [generatedCode, setGeneratedCode] = useState('');
   const [nodesCount, setNodesCount] = useState(0);
 
@@ -83,9 +94,9 @@ function Workspace({ flowActionsRef }: { flowActionsRef: React.RefObject<FlowCan
   // The tutorial's Run & check shows its stages and output in this terminal, and uses this Run
   // when the tutor server is offline.
   useEffect(() => {
-    tutorial.registerTerminal({ open: () => terminal.setOpen(true), log: terminal.log, run: runner.runWithInput });
+    tutorial.registerTerminal({ open: () => { terminal.setOpen(true); terminal.clearError(); }, log: terminal.log, run: runner.runWithInput });
     return () => tutorial.registerTerminal(null);
-  }, [tutorial, terminal.setOpen, terminal.log, runner.runWithInput]);
+  }, [tutorial, terminal.setOpen, terminal.clearError, terminal.log, runner.runWithInput]);
 
   /** Level 0 points at every part of the screen, so none may be closed or covered. */
   const showWholeScreen = useCallback(() => {
@@ -95,17 +106,22 @@ function Workspace({ flowActionsRef }: { flowActionsRef: React.RefObject<FlowCan
     setShowChat(false);
     setShowSettings(false);
   }, [terminal.setOpen]);
-  const openForTour = useStableCallback((need: TourNeed | null) => {
-    setShowSettings(need === 'settings');
-    if (need === 'debugger') { if (runner.state !== 'debugging') runner.debug(); }
-    else if (runner.state === 'debugging') runner.stop();
+  /** Level 0's question was sent in the Chat. */
+  const [tourAsked, setTourAsked] = useState(false);
+  const tidyForTour = useStableCallback(() => {
+    setShowSettings(false);
+    setShowChat(false);
+    tutorial.closeLevelSelector();
+    setTourAsked(false);
   });
+  const stopProgram = useStableCallback(() => { if (programRunning) runner.stop(); });
 
   // ----- Chat -----
   const explainError = useStableCallback(() => {
     setErrorToExplain(lastRunLog(terminal.lines));
     setShowChat(true);
   });
+  const markAsked = useCallback(() => setTourAsked(true), []);
   const clearErrorToExplain = useCallback(() => setErrorToExplain(''), []);
   const clearTerminal = useCallback(() => {
     terminal.clear();
@@ -123,12 +139,28 @@ function Workspace({ flowActionsRef }: { flowActionsRef: React.RefObject<FlowCan
     flowActionsRef.current = actions;
   }, [flowActionsRef]);
   const addNode = useCallback((type: string) => flowActionsRef.current?.addNode(type), [flowActionsRef]);
-  const buildOnCanvas = useCallback<React.ComponentProps<typeof Chatbox>['buildOnCanvas']>(
+  const buildOnCanvas = useCallback<BuildOnCanvas>(
     (nodes, edges) => Boolean(flowActionsRef.current?.replaceFlow(nodes, edges)),
     [flowActionsRef],
   );
   const reloadCodeToNodes = useStableCallback(() => {
     if (generatedCode.trim()) flowActionsRef.current?.importCode(generatedCode);
+  });
+
+  // ----- Run and Debug Mode: first a word about nodes that would be left out -----
+  const [looseQuestion, setLooseQuestion] = useState<LooseNodesQuestion | null>(null);
+  const closeLooseQuestion = useCallback(() => setLooseQuestion(null), []);
+  const askThenStart = (start: () => void) => {
+    // Without a Main nothing can run: the terminal says so. Level 0 has the screen to itself.
+    const loose = isRunnable(generatedCode) && !tourOpen ? flowActionsRef.current?.looseNodes() ?? [] : [];
+    if (loose.length) setLooseQuestion({ names: loose.map(node => String(node.data.label ?? node.data.type)), start });
+    else start();
+  };
+  const runProgram = useStableCallback(() => askThenStart(runner.run));
+  const debugProgram = useStableCallback(() => askThenStart(runner.debug));
+  const showLooseNodes = useStableCallback(() => {
+    flowActionsRef.current?.markLooseNodes();
+    tutorial.showNodes((flowActionsRef.current?.looseNodes() ?? []).map(node => node.id));
   });
 
   // ----- Files -----
@@ -141,7 +173,11 @@ function Workspace({ flowActionsRef }: { flowActionsRef: React.RefObject<FlowCan
   const openProjectFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = ''; // so the same file can be picked again
-    if (file) flowActionsRef.current?.importProject(await file.text());
+    if (!file) return;
+    const text = await file.text();
+    if (programRunning) alert('Stop the running program first, then load the file.');
+    else if (/\.c$/i.test(file.name)) flowActionsRef.current?.importCode(text);
+    else flowActionsRef.current?.importProject(text);
   };
   const exportC = useStableCallback(async () => {
     const code = generatedCode;
@@ -169,14 +205,14 @@ function Workspace({ flowActionsRef }: { flowActionsRef: React.RefObject<FlowCan
         type="file"
         ref={fileInputRef}
         onChange={openProjectFile}
-        accept=".seec,application/json"
+        accept=".seec,.c,application/json"
         className="hidden"
       />
       <TopBar
         runState={runner.state}
         debugLine={runner.debugLine}
-        onRun={runner.run}
-        onDebug={runner.debug}
+        onRun={runProgram}
+        onDebug={debugProgram}
         onStop={runner.stop}
         onStep={runner.step}
         onExportC={exportC}
@@ -188,12 +224,14 @@ function Workspace({ flowActionsRef }: { flowActionsRef: React.RefObject<FlowCan
         onOpenTutorials={tutorial.openLevelSelector}
       />
 
-      <SettingsDialog
-        open={showSettings}
-        theme={theme}
-        onClose={closeSettings}
-        onThemeChange={setTheme}
-      />
+      <Suspense fallback={null}>
+        <SettingsDialog
+          open={showSettings}
+          theme={theme}
+          onClose={closeSettings}
+          onThemeChange={setTheme}
+        />
+      </Suspense>
 
       <div className="flex flex-1 overflow-hidden">
         <Sidebar
@@ -245,17 +283,23 @@ function Workspace({ flowActionsRef }: { flowActionsRef: React.RefObject<FlowCan
         />
       </div>
 
-      <Chatbox
-        showChat={showChat}
-        setShowChat={setShowChat}
-        initialError={errorToExplain}
-        getContext={getChatContext}
-        clearInitialError={clearErrorToExplain}
-        buildOnCanvas={buildOnCanvas}
-      />
+      <Suspense fallback={null}>
+        <Chatbox
+          showChat={showChat}
+          setShowChat={setShowChat}
+          initialError={errorToExplain}
+          getContext={getChatContext}
+          clearInitialError={clearErrorToExplain}
+          buildOnCanvas={buildOnCanvas}
+          starter={tourOpen ? TOUR_QUESTION : ''}
+          onAsked={markAsked}
+        />
+      </Suspense>
 
-      <LevelSelector />
-      <UiTour onOpen={showWholeScreen} onNeed={openForTour} />
+      <LooseNodesDialog question={looseQuestion} onClose={closeLooseQuestion} onCheck={showLooseNodes} />
+
+      <Suspense fallback={null}><LevelSelector /></Suspense>
+      <Suspense fallback={null}><UiTour onOpen={showWholeScreen} onTidy={tidyForTour} onStopProgram={stopProgram} asked={tourAsked} /></Suspense>
       <WelcomeModal />
     </div>
   );

@@ -16,12 +16,12 @@ export const APP_CARDS: AppCardSource[] = [
       'Press **Run**. The result shows in the **Terminal Output** panel at the bottom.',
     ],
     why: 'New to C? Press **Levels** at the top and start with the first level. Each level teaches one node with small steps.',
-    tip: 'Only nodes connected to Main become part of the program; the others are marked **Not connected**. Include, Define, Struct and Define Func nodes stand on their own.',
+    tip: 'Only nodes connected to Main become part of the program; the others are left out. When you press **Run**, SeeC tells you about them, and **Check** shows where they are. Include, Define, Struct and Define Func nodes stand on their own.',
   },
   {
     id: 'app-add-node', title: 'Add a node to the canvas',
     asks: ['How do I add a node?', 'How do I put a node on the canvas?', 'Where do I find the nodes?', 'How do I drag a node?', 'Where is the palette?'],
-    goal: 'The palette on the left lists every node, grouped as Structure, Data, Logic and so on.',
+    goal: 'The palette on the left lists every node, grouped as Structure, Data, Control and so on.',
     steps: [
       'Find the node in the palette. Scroll down to see all the groups.',
       'Drag it onto the canvas, or click it to place it in the middle.',
@@ -181,11 +181,12 @@ export const APP_CARDS: AppCardSource[] = [
   },
   {
     id: 'app-save-load', title: 'Save a project and open it again',
-    asks: ['How do I save my project?', 'How do I open a saved project?', 'How do I load my work?', 'Does SeeC save automatically?', 'I refreshed the page and my nodes are gone', 'What is a .seec file?'],
+    asks: ['How do I save my project?', 'How do I open a saved project?', 'How do I load my work?', 'Does SeeC save automatically?', 'I refreshed the page and my nodes are gone', 'What is a .seec file?', 'Can I open a .c file?'],
     goal: 'A project is saved as a file called project.seec, which keeps your nodes, their values and the wires.',
     steps: [
       'Press **Save Project** at the top. Your browser downloads project.seec.',
       'To continue later, press **Load Project** and choose that file.',
+      '**Load Project** opens a .c file too. SeeC turns the C code into nodes.',
     ],
     why: 'Your own canvas isn\'t saved automatically: refreshing or closing the page clears it. A tutorial level is different, because it continues where you left off.',
     tip: 'Rename the file after saving, such as calculator.seec, so you can tell your projects apart.',
@@ -236,11 +237,10 @@ export const APP_CARDS: AppCardSource[] = [
   },
   {
     id: 'app-xp', title: 'How XP, hints and stars work',
-    asks: ['What is XP?', 'How do I earn XP?', 'Do hints cost XP?', 'What does the star on a level mean?', 'How do I get a certificate?'],
+    asks: ['What is XP?', 'How do I earn XP?', 'Do hints cost XP?', 'What does the star on a level mean?'],
     goal: 'XP shows how much of the tutorial you have done. Each step you finish pays its XP once.',
     steps: [
       'Finish a step to earn the XP shown above it.',
-      'Finished every level? Press **Certificate** in the **Levels** list, type your name and download it.',
       'Press **Hint** when you are stuck. Hints don\'t cost XP.',
     ],
     why: 'Finishing a level without any hint gives it a star. Playing it again keeps your best result.',

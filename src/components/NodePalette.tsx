@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { NODE_CATEGORY_ORDER, NODE_REGISTRY } from './Nodes';
 
@@ -9,7 +9,6 @@ const NODE_ICON_COLOR_CLASSES: Record<string, string> = {
   amber: 'text-amber-500',
   purple: 'text-purple-500',
   rose: 'text-rose-500',
-  orange: 'text-orange-500',
 };
 
 /** The palette's sections: the known categories in their set order, then any others by name. */
@@ -20,7 +19,7 @@ const CATEGORIES = (() => {
   return [...known, ...others]
     .map(name => ({ name, items: items.filter(item => item.category === name) }))
     .filter(category => category.items.length > 0)
-    .map(category => ({ ...category, Icon: category.items[0].icon || Box }));
+    .map(category => ({ ...category, Icon: category.items[0].icon }));
 })();
 
 export const Sidebar = React.memo(({

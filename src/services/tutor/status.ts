@@ -1,4 +1,5 @@
 /** Which AI answers hints and chat right now, and which one the learner chose. */
+import { readText, writeText } from '../../lib/storage';
 import { getJson } from './http';
 
 /** Who answers hints and chat right now. */
@@ -29,11 +30,9 @@ let statusCache: { at: number; value: TutorStatus } | null = null;
  */
 export type TutorPreference = 'auto' | 'local';
 const PREFERENCE_KEY = 'seec_tutor_mode';
-export function getTutorPreference(): TutorPreference {
-  try { return localStorage.getItem(PREFERENCE_KEY) === 'local' ? 'local' : 'auto'; } catch { return 'auto'; }
-}
+export const getTutorPreference = (): TutorPreference => (readText(PREFERENCE_KEY) === 'local' ? 'local' : 'auto');
 export function setTutorPreference(preference: TutorPreference): Promise<TutorStatus> {
-  try { localStorage.setItem(PREFERENCE_KEY, preference); } catch { /* private mode: this session only */ }
+  writeText(PREFERENCE_KEY, preference);
   return refreshTutorStatus();
 }
 

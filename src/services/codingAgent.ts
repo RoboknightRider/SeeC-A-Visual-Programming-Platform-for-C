@@ -1,19 +1,15 @@
 /** Asking an AI through the app server: Gemini, with the local model as its stand-in. */
-import { LENGTH_NOTES, SYSTEM_INSTRUCTION, recentMessages, type AIProvider, type AIRequest } from '../shared/ai';
+import { recentMessages, type AIProvider, type AIRequest } from '../shared/ai';
 import { getAISettings } from './settings';
 
 export type { AIProvider };
 
-export interface AIResponse {
+interface AIResponse {
   text: string;
   usedProvider: AIProvider;
-  /** No AI could be reached: `text` says so and is not an answer. */
-  failed?: boolean;
   /** The code in the local answer is likely wrong (low log-probability). */
   unsure?: boolean;
 }
-
-const LOCAL_AI_ERROR = 'Error connecting to local SeeC Tutor AI.';
 
 const post = (url: string, request: AIRequest) => fetch(url, {
   method: 'POST',
@@ -22,14 +18,10 @@ const post = (url: string, request: AIRequest) => fetch(url, {
 });
 
 async function askLocalAI(request: AIRequest): Promise<AIResponse> {
-  try {
-    const response = await post('/api/local-ai', request);
-    if (!response.ok) throw new Error('Local AI unavailable');
-    const data = await response.json();
-    return { text: data.text || 'No response received.', usedProvider: 'local', unsure: data.unsure === true };
-  } catch {
-    return { text: LOCAL_AI_ERROR, usedProvider: 'local', failed: true };
-  }
+  const response = await post('/api/local-ai', request);
+  if (!response.ok) throw new Error('Local AI unavailable');
+  const data = await response.json();
+  return { text: data.text || 'No response received.', usedProvider: 'local', unsure: data.unsure === true };
 }
 
 /** Why Online AI didn't answer, in words that fit "Online AI is unavailable (...)". */
@@ -41,19 +33,18 @@ function failureReason(status: number, apiError: unknown): string {
   return typeof apiError === 'string' && apiError.trim() ? apiError : `request failed with status ${status}`;
 }
 
+/** Throws when no AI could be reached. */
 export async function askAI(
   prompt: string,
   messages: { sender: 'user' | 'ai'; text: string }[] = [],
   provider: AIProvider = 'gemini',
   contextSummary?: string,
 ): Promise<AIResponse> {
-  const settings = getAISettings();
   const request: AIRequest = {
     prompt,
     messages: recentMessages(messages),
-    systemInstruction: [SYSTEM_INSTRUCTION, LENGTH_NOTES[settings.answerLength]].filter(Boolean).join('\n'),
     contextSummary,
-    settings,
+    settings: getAISettings(),
   };
   if (provider === 'local') return askLocalAI(request);
 

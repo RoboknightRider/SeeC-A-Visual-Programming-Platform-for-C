@@ -1,6 +1,7 @@
 import React from 'react';
 import { ExternalLink } from 'lucide-react';
-import { getTheory, type TutorialLevel } from '../../services/tutorApi';
+import type { TutorialLevel } from '../../services/tutorApi';
+import { getTheory } from '../../services/tutor/theory';
 import { Markdown } from '../Markdown';
 import { MARKDOWN_CLASSES } from './AnswerNotes';
 
